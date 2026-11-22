@@ -1,0 +1,446 @@
+openapi: 3.0.3
+info:
+  title: XClone-DSA API
+  description: |
+    REST + WebSocket contract for XClone-DSA.
+    STATUS: DRAFT for Phase 2+ implementation. Paths marked planned until code exists.
+    Auth: Bearer JWT (except auth routes and health). WS /trace has no auth (localhost).
+  version: 0.1.0-planning
+servers:
+  - url: http://localhost:4000
+    description: Local demo server
+tags:
+  - name: system
+  - name: auth
+  - name: users
+  - name: tweets
+  - name: timeline
+  - name: search
+  - name: trending
+  - name: social
+  - name: trace
+
+paths:
+  /health:
+    get:
+      tags: [system]
+      summary: Health check
+      operationId: health
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+                  schema_version: { type: integer, example: 1 }
+
+  /auth/signup:
+    post:
+      tags: [auth]
+      summary: Create account (FR-001)
+      operationId: signup
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [handle, name, password]
+              properties:
+                handle: { type: string, minLength: 3, maxLength: 15, pattern: '^[a-zA-Z0-9_]+$' }
+                name: { type: string, minLength: 1, maxLength: 50 }
+                password: { type: string, minLength: 8, maxLength: 128 }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /auth/login:
+    post:
+      tags: [auth]
+      summary: Login (FR-002)
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [handle, password]
+              properties:
+                handle: { type: string }
+                password: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /timeline:
+    get:
+      tags: [timeline]
+      summary: Home timeline (FR-040)
+      operationId: getTimeline
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, default: 40, maximum: 100 }
+      responses:
+        '200':
+          description: Newest-first tweets
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tweets:
+                    type: array
+                    items: { $ref: '#/components/schemas/Tweet' }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /tweets:
+    post:
+      tags: [tweets]
+      summary: Post tweet async (FR-020) returns 202
+      operationId: postTweet
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: { type: string, minLength: 1, maxLength: 280 }
+                parent_id: { type: integer, nullable: true }
+      responses:
+        '202':
+          description: Job accepted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: accepted }
+                  trace_id: { type: string }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /users/me/avatar:
+    post:
+      tags: [users]
+      summary: Upload avatar (FR-011) directory-tree storage
+      operationId: uploadAvatar
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  avatar_url: { type: string, example: /uploads/7f/3a/7f3a.jpg }
+                  path_walk: { type: array, items: { type: string } }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /users/{id}:
+    get:
+      tags: [users]
+      summary: Profile with graph degrees (FR-010)
+      operationId: getUser
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserProfile' }
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /users/{id}/follow:
+    post:
+      tags: [social]
+      summary: Follow (FR-030) Graph edges + backfill
+      operationId: follow
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Following (idempotent)
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /users/{id}/unfollow:
+    post:
+      tags: [social]
+      summary: Unfollow (FR-031)
+      operationId: unfollow
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Unfollowed
+
+  /search:
+    get:
+      tags: [search]
+      summary: Search results via Trie (FR-041)
+      operationId: search
+      parameters:
+        - in: query
+          name: q
+          required: true
+          schema: { type: string }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 20 }
+      responses:
+        '200':
+          description: Tweets
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tweets:
+                    type: array
+                    items: { $ref: '#/components/schemas/Tweet' }
+
+  /suggest:
+    get:
+      tags: [search]
+      summary: Autocomplete O(len) (FR-042)
+      operationId: suggest
+      parameters:
+        - in: query
+          name: q
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Suggestions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  suggestions:
+                    type: array
+                    items: { type: string }
+                    maxItems: 10
+
+  /trending:
+    get:
+      tags: [trending]
+      summary: Top topics from AVL (FR-043)
+      operationId: trending
+      responses:
+        '200':
+          description: Ranked topics
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  topics:
+                    type: array
+                    maxItems: 10
+                    items:
+                      type: object
+                      properties:
+                        topic: { type: string }
+                        score: { type: number }
+
+  /suggestions:
+    get:
+      tags: [social]
+      summary: Who to follow 2-hop BFS (FR-033)
+      operationId: suggestions
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Candidates
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  users:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        user: { $ref: '#/components/schemas/UserProfile' }
+                        mutual: { type: integer }
+
+  /notifications:
+    get:
+      tags: [tweets]
+      summary: Notifications stretch (FR-080)
+      operationId: notifications
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: List
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Notification' }
+
+  /uploads/{path}:
+    get:
+      tags: [users]
+      summary: Serve avatar files
+      operationId: getUpload
+      parameters:
+        - in: path
+          name: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Binary image
+
+  /trace:
+    get:
+      tags: [trace]
+      summary: WebSocket trace stream (FR-060) — connect via WS, not HTTP GET
+      description: |
+        WebSocket endpoint. Client connects ws://localhost:4000/trace.
+        Server pushes TraceEvent JSON (schema v1). No client messages required.
+      responses:
+        '101':
+          description: Switching Protocols
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    BadRequest:
+      description: Validation error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: Missing/invalid JWT
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: Duplicate handle
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    Error:
+      type: object
+      properties:
+        detail: { type: string }
+        trace_id: { type: string }
+    AuthResponse:
+      type: object
+      properties:
+        token: { type: string }
+        user: { $ref: '#/components/schemas/UserProfile' }
+    UserProfile:
+      type: object
+      properties:
+        id: { type: integer }
+        handle: { type: string }
+        name: { type: string }
+        bio: { type: string }
+        avatar_url: { type: string, nullable: true }
+        followers: { type: integer }
+        following: { type: integer }
+        celebrity: { type: boolean }
+    Tweet:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        author: { $ref: '#/components/schemas/UserProfile' }
+        text: { type: string }
+        parent_id: { type: integer, nullable: true }
+        created_at: { type: string, format: date-time }
+    Notification:
+      type: object
+      properties:
+        id: { type: integer }
+        kind: { type: string, enum: [follow, mention, reply] }
+        tweet_id: { type: integer, nullable: true }
+        created_at: { type: string, format: date-time }
+        read: { type: boolean }
+    TraceEvent:
+      type: object
+      description: WebSocket server-push event
+      required: [schema, trace_id, ts, interaction, block_id, dsa]
+      properties:
+        schema: { type: integer, enum: [1] }
+        trace_id: { type: string }
+        ts: { type: number }
+        interaction: { type: string }
+        endpoint: { type: string }
+        block_id: { type: string }
+        code_snippet: { type: string }
+        dsa:
+          type: object
+          properties:
+            type: { type: string, enum: [Queue, Stack, Trie, AVL, Graph, Frame] }
+            op: { type: string }
+            best: { type: string, example: O(1) }
+            avg: { type: string, example: O(1) }
+            worst: { type: string, example: O(1) }
+            why: { type: string }
+        state: { type: object, additionalProperties: true }
