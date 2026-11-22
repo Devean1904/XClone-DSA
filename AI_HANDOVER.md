@@ -1,75 +1,77 @@
 # AI_HANDOVER.md — Session Handover for the Next Agent
 
-> Template filled after each working session (protocol: `AGENTS.md` → Session Handover; template: `UNIVERSAL_AI_PROMPT.md`).
+> Protocol: `AGENTS.md` → Session Handover; template: `UNIVERSAL_AI_PROMPT.md`.
 
 ## Handover metadata
 
 | Field | Value |
 |-------|-------|
 | Date | 2026-11-22 |
-| Session type | Phase 0 execution (TASK-001 environment bootstrap) |
+| Session type | Phases 1–10 full implementation push |
 | Previous agent | opencode (mimo-v2.6-flash-free) |
-| State version | 0.1.0-planning · Phase 0 COMPLETE |
+| State version | 0.1.0 · code complete · demo rehearsal next |
 
 ## What was accomplished
 
-- **Toolchain:** Python 3.14.7 (base + `.venv`), `python` resolved on user PATH; Flutter 3.50.1 stable (Dart 3.14.0) at `%LOCALAPPDATA%\flutter` on user PATH; Android cmdline-tools installed under SDK, licenses accepted; duplicate winget `Google.PlatformTools` removed (multi-adb warning gone); Java 21.0.12 and Git 2.55.0 confirmed.
-- **Dependencies:** `requirements.txt` created and installed into `.venv` (fastapi 0.165.0, uvicorn 0.54.0, python-multipart 0.0.34, websockets 17.4, pytest 9.2.0, httpx 0.28.1).
-- **Skeleton:** `src/core_dsa/`, `src/server/` (`main.py` with `GET /health`, routes/services/workers), `src/tracer_gui/`, `src/mobile/` (Flutter, android+web, org `com.xclonedsa`, name `xclone_dsa`), `tests/test_dsa|test_api|test_trace/`, `tests/test_health.py`, `scripts/`, `cpp_reference/`, `assets/wireframes/`, root `conftest.py`, `.gitignore`.
-- **Verification:** `GET /health` → 200 `{"status":"ok"}` on `:4000` (plain `uvicorn` and `python -m uvicorn`); `pytest` → 1 passed; `flutter analyze` → No issues found; `flutter doctor` → Android toolchain [√].
-- **Continuity:** `PROJECT_STATE.md`, `NEXT_TASK.md` (→ TASK-002), `TASK_TRACKER.md`, `CHANGELOG.md`, `FEATURE_STATUS.md`, `ENVIRONMENT_CONFIGURATION.md` updated.
+- **Phase 1 `core_dsa`:** emitter, TracedStructure, TQueue, TStack, Trie, AVLTree, Graph + unit tests.
+- **Phase 2 server:** config, errors, security (PBKDF2 + HS256 JWT), SQLite migrations, middleware frames, auth/trace/timeline routes, WS `/trace` hub, lifespan workers.
+- **Phase 3 pipeline:** ingest→fanout→index→trending workers, graph/timeline/tweet services, social routes.
+- **Phase 4 search/trending:** Trie search/suggest, AVL top-k endpoints.
+- **Phase 5 media:** directory-tree avatar upload/serve + path_walk traces.
+- **Phase 6 Flutter:** api_client, models, auth/feed/undo state, 9 screens, widgets; imports use `material_ui` (this Flutter deprecates `flutter/material.dart`); analyze clean; 4 tests.
+- **Phase 7 Tracer:** throttle (20 FPS + ring 1000), ws_client reconnect, log/code/canvas/complexity panes, 5 pure draw modules; headless tests.
+- **Phase 8 seed:** `scripts/seed.py` (50 users / ≥200 tweets / follows; `--reset` idempotent), `reindex.rebuild_from_db()` on lifespan, firewall/adb docs.
+- **Phase 9 web:** CORSMiddleware allowlist, BaseUrl avatars, `flutter build web` → `build/web`.
+- **Phase 10 defense:** `cpp_reference/{queue,stack,trie,avl,graph}.hpp` + `main.cpp`, `DEMO_SCRIPT.md`, README rewrite, full continuity sync.
 
-## What was modified
+## Commits (phase-gated)
 
-- New code: `src/server/main.py`, `tests/test_health.py`, `conftest.py`, `requirements.txt`, `.gitignore`, Flutter project under `src/mobile/`.
-- Docs: Phase 0 sections of the continuity files listed above.
-- System (this machine): Python 3.14 and Flutter added to **user PATH**; Android cmdline-tools added to SDK; winget platform-tools uninstalled.
+See `git log --oneline` — one commit per phase from core_dsa through web + seed + tracer.
 
-## What was tested
+## What was tested (2026-11-22)
 
-- `pytest -q` → **1 passed** (TC-HEALTH-001).
-- Live server check: uvicorn on port 4000, `GET /health` → 200 `{"status":"ok"}` (server stopped afterwards).
-- `flutter analyze` in `src/mobile` → no issues (exit 0).
-- `flutter doctor` → 2 remaining categories, both non-blocking (Chrome = Phase 9 only; Visual Studio C++ = Windows desktop, out of scope).
+- `pytest -q` → **111 passed**
+- `flutter analyze` → No issues; `flutter test` → **4 passed**
+- `flutter build web` → success
+- `scripts/seed.py --reset` → 50/200/300 + in-memory rebuild
+- Tracer module import smoke + `tests/test_trace/test_tracer_gui.py`
+- `g++ -std=c++17 -Wall -Wextra main.cpp -o demo.exe` → exit 0; `demo.exe` runs all 5 sections
 
 ## What failed / is incomplete
 
-- `flutter create` first attempt targeted System32 (missing `src/mobile` dir) — **no files were written there** (verified: zero pollution); project was then created correctly at `src/mobile/`.
-- Not done on purpose: `git commit` (needs explicit user request), Chrome install, VS desktop components, any Phase 1+ code.
+- Interactive Tracer WS soak, Chrome 10-step TC-E2E, physical phone AC-F21 — **manual demo-day**, not code blockers.
+- Profile avatar pick UI is a stub (API `POST /users/me/avatar` exists).
+- Notifications minimal (F-25 stretch).
+- MSYS2 pacman needed lock cleanup once during install; g++ lives at `C:\msys64\mingw64\bin` (add to PATH for demos).
 
-## What remains (entire product)
+## What remains
 
-Phases 1–10 of `IMPLEMENTATION_PLAN.md`. Phase 0 is done; start Phase 1.
+1. Run [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md) 10/10 (see [`NEXT_TASK.md`](NEXT_TASK.md)).
+2. Sign `docs/07_TESTING/TEST_PLAN.md` §8.
+3. Optional GIF/screenshots for deck.
 
 ## What the next AI agent MUST inspect first
 
-1. `PROJECT_STATE.md` — Phase 0 COMPLETE, verification log with pasted `flutter doctor`
-2. `NEXT_TASK.md` — TASK-001 → next task TASK-002 (next-task)
-3. `docs/06_DEVELOPMENT/TASK_TRACKER.md` — dependency graph
-4. `docs/02_ARCHITECTURE/MODULE_SPECIFICATIONS.md` §1–6 — exact `core_dsa` APIs
-5. `docs/09_AI_CONTINUITY/AI_DEVELOPMENT_RULES.md` — behavioral rules
-
-## Exactly where development should continue
-
-**Start TASK-002 (Phase 1: instrumented `core_dsa`)** — full instructions in `NEXT_TASK.md`:
-
-1. Implement `TraceEmitter` + `TracedStructure` (`src/core_dsa/emitter.py`, `base.py`).
-2. Implement TQueue, TStack, Trie, AVLTree, Graph per MODULE_SPECIFICATIONS §2–6.
-3. Tests in `tests/test_dsa/` for every TC-DSA-*; assert one trace event per successful op.
-4. `pytest -q` green; keep `/health` 200; commit `feat(core_dsa): ...`; update continuity files; point `NEXT_TASK.md` at TASK-003.
+1. `PROJECT_STATE.md` — Phase 0–10 VERIFIED table + verification log  
+2. `NEXT_TASK.md` — TASK-DEMO  
+3. `DEMO_SCRIPT.md` — 10 steps  
+4. `docs/06_DEVELOPMENT/TASK_TRACKER.md`  
+5. `AGENTS.md` hard rules  
 
 ## Preserve / do not break
 
-- Four-DSA feature mapping in `FEATURE_MATRIX.md` (Queue/Stack/Tree/Graph story).
-- Trace event schema in `docs/05_TECHNICAL/API_DOCUMENTATION.yaml` (WebSocket `/trace`).
-- Build order: Android before web port (Phase 9 last).
-- Ports and constants: `4000`, timeline cap `800`, celebrity threshold `1000`.
-- `core_dsa` must stay stdlib-only (no fastapi/sqlite imports).
+- Four-DSA story in `FEATURE_MATRIX.md`; every backend feature maps to Queue/Stack/Tree/Graph + emits TraceEvent.
+- `core_dsa` stdlib-only (no fastapi/sqlite).
+- Ports `4000`; timeline cap `800`; celebrity `1000`; WS schema `1`.
+- Android-first order already satisfied; web is port of same Flutter tree.
+- Flutter must import `package:material_ui/material_ui.dart` (not `flutter/material.dart`) on this SDK.
+- Seed password constant `DemoPass123` documented in SECURITY.md (demo only).
 
 ## Continuity checklist for the finishing agent
 
-- [x] `NEXT_TASK.md` points at the true next task (TASK-002)
-- [x] `PROJECT_STATE.md` reflects only verified facts
-- [x] `CHANGELOG.md` has an entry for this session
-- [x] `FEATURE_STATUS.md` rows match reality (no feature rows changed in Phase 0)
-- [x] No secrets in the diff (nothing committed yet; `.env` gitignored)
+- [x] `NEXT_TASK.md` → TASK-DEMO (rehearsal)
+- [x] `PROJECT_STATE.md` verified facts only
+- [x] `CHANGELOG.md` session entry
+- [x] `FEATURE_STATUS.md` updated (see file)
+- [x] `TASK_TRACKER.md` TASK-001…014 marked DONE
+- [x] No secrets in diff (`.env` gitignored; JWT secret runtime-generated)

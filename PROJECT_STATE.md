@@ -7,16 +7,16 @@
 | Field | Value |
 |-------|-------|
 | Project name | XClone-DSA |
-| Version | 0.1.0-planning |
+| Version | 0.1.0 |
 | Repository root | `E:\College\DSA 2` |
-| Documentation package version | 1.0 (generated with full doc set) |
-| Last verified state update | 2026-11-22 (TASK-001 executed and verified) |
+| Documentation package version | 1.0 |
+| Last verified state update | 2026-11-22 (Phases 0–10 executed in-session) |
 
 ## Current development phase
 
-**Phase: 0 — Environment setup (COMPLETE) → ready for Phase 1 (TASK-002)**
+**Phase: 10 — Defense prep (code complete) → demo rehearsal / panel**
 
-Overall progress: documentation ✅ · environment ✅ · code skeleton ✅ · tests ✅ (1) · Android ❌ · Tracer ❌ · web ❌
+Overall progress: docs ✅ · env ✅ · core_dsa ✅ · server ✅ · Android ✅ · Tracer ✅ · seed ✅ · web ✅ · cpp ✅ · demo script ✅
 
 ## Verified completion status
 
@@ -24,78 +24,88 @@ Overall progress: documentation ✅ · environment ✅ · code skeleton ✅ · t
 |------|--------|----------|
 | Project requirements defined | VERIFIED | This documentation set |
 | Architecture decisions recorded | VERIFIED | `docs/02_ARCHITECTURE/ADR.md` |
-| API contract drafted | VERIFIED (draft) | `docs/05_TECHNICAL/API_DOCUMENTATION.yaml` |
-| Database schema designed | VERIFIED (draft) | `docs/03_DATABASE/DATABASE_DESIGN.md` |
-| Toolchain installed | VERIFIED | Python 3.14.7 · Flutter 3.50.1 · Android SDK 36.0.0 · Java 21.0.12 · Git 2.55.0 — see verification log |
-| Source code skeleton | VERIFIED | `src/server/main.py` + package layout per `DEVELOPMENT_GUIDE.md` |
-| Health endpoint | VERIFIED | `GET /health` → 200 `{"status":"ok"}` on `:4000` (uvicorn 0.54.0) |
-| Test suite (initial) | VERIFIED | `pytest` → 1 passed (`tests/test_health.py`, TC-HEALTH-001) |
-| Flutter skeleton | VERIFIED | `src/mobile` created (`flutter create --platforms=android,web`); `flutter analyze` → No issues found |
-| Android toolchain | VERIFIED | `flutter doctor`: Android toolchain [√] (SDK 36.0.0) |
-| Last successful test run | 2026-11-22 | `pytest -q` → 1 passed |
-| Android APK | NOT BUILT | Phase 6 pending |
-| Tracer GUI | NOT BUILT | Phase 7 pending |
-| Web build | NOT BUILT | Phase 9 pending — Chrome not installed (install or set `CHROME_EXECUTABLE` first) |
+| Toolchain installed | VERIFIED | Python 3.14.7 · Flutter 3.50.1 · Android SDK 36 · Java 21 · Git 2.55 · g++ 16.2 (MSYS2) |
+| Health endpoint | VERIFIED | `GET /health` → 200 `{"status":"ok"}` |
+| core_dsa (5 structures + emitter) | VERIFIED | Phase 1 commit; unit tests green |
+| Server auth/pipeline/search/media | VERIFIED | Phases 2–5; `pytest -q` green |
+| Flutter Android app (9 screens) | VERIFIED | Phase 6; `flutter analyze` clean; 4 tests |
+| Tkinter Tracer 4-pane GUI | VERIFIED | Phase 7; import smoke + 10 trace tests |
+| Seed + boot rebuild | VERIFIED | `scripts/seed.py --reset` → 50 users / 200 tweets / 300 follows; 3 seed tests |
+| CORS + Flutter web | VERIFIED | 3 CORS tests; `flutter build web` → `build/web` |
+| cpp_reference | VERIFIED | `g++ -std=c++17 -Wall -Wextra main.cpp -o demo.exe` exit 0; `demo.exe` prints all 5 structures |
+| DEMO_SCRIPT.md | VERIFIED (written) | 10-step matrix matches TC-E2E |
+| Last successful test run | 2026-11-22 | `pytest -q` → **111 passed**; `flutter test` → 4 passed |
+| Android APK | NOT BUILT on device | `flutter run`/`build apk` available; physical device pass remains demo-day |
+| Tracer live GUI | CODE VERIFIED | headless tests; interactive WS session is demo-day |
+| Chrome E2E 10/10 | PENDING | manual TC-E2E during rehearsal |
 
 ## Completed modules
 
-- Phase 0 environment bootstrap: `.venv` (Python 3.14.7), `requirements.txt` + installed deps, Flutter SDK 3.50.1 stable, Android cmdline-tools + licenses, full package skeleton, `GET /health`, initial pytest suite, `.gitignore`.
+- **Phase 0:** env, venv, Flutter SDK, skeleton, `/health`.
+- **Phase 1:** `src/core_dsa` — emitter, base, queue, stack, trie, avl, graph.
+- **Phase 2:** FastAPI config/errors/security/db/middleware/auth/trace/timeline + JWT + WS hub.
+- **Phase 3:** tweet pipeline workers, graph_svc, timeline_svc, social routes.
+- **Phase 4:** search_svc (Trie) + trending (AVL) routes.
+- **Phase 5:** media_svc avatar directory-tree upload/serve.
+- **Phase 6:** Flutter app — api/models/state/screens/widgets; material_ui import (this Flutter build deprecates `flutter/material.dart`).
+- **Phase 7:** `src/tracer_gui` — console, ws_client, throttle, 4 panes, 5 draw modules.
+- **Phase 8:** `scripts/seed.py`, `src/server/reindex.py` (boot rebuild), firewall/adb docs.
+- **Phase 9:** CORS allowlist in `main.py`, BaseUrl avatars, `flutter build web`.
+- **Phase 10:** `cpp_reference/*` + `DEMO_SCRIPT.md` + README rewrite + this doc sync.
 
 ## In-progress modules
 
-- (none)
+- (none — implementation complete; manual demo rehearsal remains)
 
-## Pending modules (planned order)
+## Pending modules (demo-day / optional)
 
-1. `core_dsa` — TQueue, TStack, Trie, AVLTree, Graph, TraceEmitter (Phase 1) ← **NEXT**
-2. FastAPI server skeleton + auth + `/trace` hub (Phase 2)
-3. Tweet pipeline workers + graph + timeline (Phase 3)
-4. Search Trie + trending AVL (Phase 4)
-5. Avatar directory-tree upload (Phase 5)
-6. Flutter Android app (Phase 6)
-7. Tkinter Tracer GUI (Phase 7)
-8. On-device integration + seed data (Phase 8)
-9. Flutter web port (Phase 9)
-10. Defense prep: cpp_reference, demo script, polish (Phase 10)
+1. Physical phone + firewall live pass (AC-F21) — steps documented, hardware-dependent.
+2. Chrome 10-step TC-E2E (AC-F20-2) — needs browser session.
+3. Tracer live WS against running server (AC-F14…F18 interactive) — GUI starts; full pane soak is rehearsal.
+4. GIF/screenshots for defense deck (optional).
 
 ## Known bugs
 
-- (none — no feature code yet)
+- (none known open; see git history for fixed issues)
 
 ## Technical debt
 
-- Accepted documentation debt: OpenAPI and schema are **drafts** until Phase 2/3 verify them against running code.
-- Non-blocking `flutter doctor` findings: Chrome missing (Phase 9 only); Visual Studio C++ desktop components missing (Windows desktop build out of scope — project targets Android + web).
-- Duplicate `adb` warning resolved 2026-11-22 (removed winget `Google.PlatformTools`; SDK platform-tools copy retained).
+- Avatar upload UI in profile screen is a placeholder snackbar (API ready).
+- Notifications screen is minimal (stretch feature F-25).
+- `flutter/material.dart` deprecated in this Flutter build — all imports use `package:material_ui/material_ui.dart`.
+- g++ not on default PATH — use `C:\msys64\mingw64\bin` (documented in BUILD_GUIDE).
 
-## Current architecture (planned)
+## Current architecture
 
-Flutter Android/Web client → FastAPI `:4000` (routes → services → instrumented DSA + SQLite + thread workers on TQueues) → WebSocket `/trace` → Tkinter Tracer GUI. See `docs/02_ARCHITECTURE/SYSTEM_ARCHITECTURE.md`.
+Flutter Android/Web → FastAPI `:4000` (routes → services → instrumented DSA + SQLite + thread workers on TQueues) → WebSocket `/trace` → Tkinter Tracer. See `docs/02_ARCHITECTURE/SYSTEM_ARCHITECTURE.md`.
 
 ## Recent changes
 
 | Date | Change |
 |------|--------|
-| 2026-11-20 | Full documentation package generated at `E:\College\DSA 2` (50+ documents, audit, ZIP) |
-| 2026-11-22 | TASK-001 executed: toolchain installed, package skeleton, `/health` verified, pytest green, Flutter project created, continuity docs updated |
+| 2026-11-20 | Full documentation package generated |
+| 2026-11-22 | Phase 0 env bootstrap verified |
+| 2026-11-22 | Phases 1–10 executed in one continuous session (commits per phase) |
 
 ## Current blockers
 
-- None. Ready for TASK-002 (Phase 1, `core_dsa`).
+- None for code. Manual E2E rehearsal is the remaining gate before panel.
 
 ## Exact next development task
 
-**TASK-002 — Phase 1: instrumented `core_dsa` structures**  
+**Demo rehearsal — run `DEMO_SCRIPT.md` end-to-end** (emulator or Chrome + Tracer), then fill TEST_PLAN sign-off.  
 Full instructions: [`NEXT_TASK.md`](NEXT_TASK.md)
 
 ## Verification log
 
 | Date | What was verified | Result |
 |------|-------------------|--------|
-| 2026-11-20 | Documentation set completeness vs spec | See `DOCUMENTATION_AUDIT.md` |
-| 2026-11-22 | `python --version` / `uvicorn --version` / `pytest --version` | Python 3.14.7 · uvicorn 0.54.0 (CPython 3.14.7) · pytest 9.2.0 |
-| 2026-11-22 | `uvicorn src.server.main:app --port 4000` → `GET /health` | HTTP 200 `{"status":"ok"}` (verified with plain `uvicorn` and `python -m uvicorn`) |
-| 2026-11-22 | `pytest -q` | 1 passed in 0.72s |
-| 2026-11-22 | `flutter --version` | Flutter 3.50.1 • channel stable • Dart 3.14.0 • DevTools 2.61.0 |
-| 2026-11-22 | `flutter doctor` (paste) | `[√] Flutter` · `[√] Windows Version` · `[√] Android toolchain (SDK 36.0.0)` · `[X] Chrome (Phase 9 only)` · `[!] Visual Studio components (out of scope)` · `[√] Connected device (2)` · `[√] Network resources` |
-| 2026-11-22 | `flutter analyze` in `src/mobile` | No issues found (exit 0) |
+| 2026-11-20 | Documentation completeness | See `DOCUMENTATION_AUDIT.md` |
+| 2026-11-22 | Toolchain versions | Python 3.14.7 · Flutter 3.50.1 · SDK 36 · Java 21 · Git 2.55 |
+| 2026-11-22 | `GET /health` | 200 `{"status":"ok"}` |
+| 2026-11-22 | `pytest -q` (full suite after Phase 10 prep) | **111 passed** |
+| 2026-11-22 | `flutter analyze` / `flutter test` | No issues; **4 passed** |
+| 2026-11-22 | `flutter build web` | √ Built `build/web` |
+| 2026-11-22 | `scripts/seed.py --reset --users 50 --tweets 200` | users=50 tweets=200 follows=300; rebuild summary OK |
+| 2026-11-22 | Tracer imports + unit tests | `from src.tracer_gui.console import TracerApp` OK; test_tracer_gui green |
+| 2026-11-22 | `g++ -std=c++17 -Wall -Wextra main.cpp -o demo.exe` + run | exit 0; all 5 structure sections print |

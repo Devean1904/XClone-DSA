@@ -5,9 +5,9 @@
 ## Project Snapshot
 
 - **Name:** XClone-DSA (X/Twitter clone demonstrating Queue, Stack, Tree, Graph)
-- **Version:** 0.1.0-planning
-- **Phase:** Pre-implementation — documentation only; **no source code exists yet**
-- **Stack:** Flutter (Android first, then web) · Python FastAPI · SQLite · Tkinter Tracer
+- **Version:** 0.1.0
+- **Phase:** 10 complete (code) → demo rehearsal (see `NEXT_TASK.md`)
+- **Stack:** Flutter (Android + web) · Python FastAPI · SQLite · Tkinter Tracer · C++17 reference
 - **Root:** `E:\College\DSA 2`
 
 ## Mandatory Read Order (before writing any code)
