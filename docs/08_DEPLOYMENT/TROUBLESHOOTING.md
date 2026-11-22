@@ -24,6 +24,28 @@
 | Emulator won't start | Enable VT-x in BIOS; cold boot emulator; update image |
 | Flutter license errors | `flutter doctor --android-licenses` |
 
+### Windows firewall rule (physical device / AC-F21-2)
+
+1. Win+R → `wf.msc` → **Inbound Rules** → **New Rule…**
+2. **Port** → TCP → **Specific local ports:** `4000`
+3. **Allow the connection** → Profile: **Private** (uncheck Domain/Public for demo safety)
+4. Name: `XClone-DSA API 4000` → Finish
+5. Verify from phone browser: `http://<PC_LAN_IP>:4000/health` → `{"status":"ok"}`
+
+Find PC LAN IP: `ipconfig` → IPv4 under Wi-Fi/Ethernet (e.g. `192.168.1.42`).
+Emulator does **not** need this rule (uses `10.0.2.2` → host loopback).
+`adb reverse` also does **not** need inbound LAN (USB tunnel).
+
+### adb reverse (preferred physical-device path)
+
+```powershell
+adb devices                          # phone listed, authorized
+adb reverse tcp:4000 tcp:4000        # phone:4000 → PC:4000
+# App BASE_URL: http://localhost:4000
+flutter run -d <device-id> --dart-define=BASE_URL=http://localhost:4000
+# After unplug/replug: re-run adb reverse (not persistent).
+```
+
 ## 3. Web
 
 | Symptom | Fix |

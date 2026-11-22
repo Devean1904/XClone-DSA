@@ -69,7 +69,21 @@ Recommended: `--dart-define=BASE_URL=http://10.0.2.2:4000` for builds (no code e
 
 ## 6. Windows firewall (physical device)
 
-Allow inbound TCP 4000 for `python.exe` on Private network. Steps in TROUBLESHOOTING.md §2.
+Allow inbound TCP 4000 for `python.exe` on Private network. Steps in TROUBLESHOOTING.md §2
+(“Windows firewall rule”). Summary: `wf.msc` → Inbound → New Rule → Port TCP 4000 →
+Allow → Private → name `XClone-DSA API 4000`.
+
+| Path | Needs firewall? | Command / URL |
+|------|-----------------|---------------|
+| Emulator | No | `http://10.0.2.2:4000` |
+| USB + adb reverse | No | `adb reverse tcp:4000 tcp:4000` → `http://localhost:4000` |
+| Same Wi-Fi phone | **Yes** (TCP 4000 Private) | `http://<PC_LAN_IP>:4000` |
+
+Verify: phone browser opens `http://<PC_LAN_IP>:4000/health` → `{"status":"ok"}`.
+
+**Demo-day note (AC-F21):** airplane mode ON after install must not break the
+local loop (server + emulator/Tracer run on PC; no WAN required). Re-test once
+before the panel.
 
 ## 7. Proxy / offline
 

@@ -46,6 +46,15 @@ async def lifespan(app: FastAPI):
     state.emitter.set_websocket_sender(state.hub.submit)
     drain = asyncio.create_task(_drain_loop())
 
+    # Load graph/timelines/trie/avl from SQLite (seeded or existing demo data)
+    try:
+        from src.server.reindex import rebuild_from_db
+
+        summary = rebuild_from_db()
+        logger.info("state rebuilt: %s", summary)
+    except Exception:
+        logger.exception("rebuild_from_db failed (continuing with empty structures)")
+
     from src.server.workers.runtime import start_workers, stop_workers
 
     start_workers()
