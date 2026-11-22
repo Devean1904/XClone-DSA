@@ -1,122 +1,185 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'api/api_client.dart';
+import 'screens/auth_screen.dart';
+import 'screens/compose_screen.dart';
+import 'screens/home_screen.dart';
+import 'screens/notifications_screen.dart';
+import 'screens/profile_screen.dart';
+import 'screens/search_screen.dart';
+import 'screens/settings_screen.dart';
+import 'screens/trending_screen.dart';
+import 'screens/who_to_follow_screen.dart';
+import 'state/auth_state.dart';
+import 'state/feed_state.dart';
+
 void main() {
-  runApp(const MyApp());
+  final api = ApiClient();
+  runApp(XCloneApp(api: api));
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class XCloneApp extends StatefulWidget {
+  const XCloneApp({super.key, required this.api});
+  final ApiClient api;
 
-  // This widget is the root of your application.
+  @override
+  State<XCloneApp> createState() => _XCloneAppState();
+}
+
+class _XCloneAppState extends State<XCloneApp> {
+  late final AuthState _auth = AuthState(widget.api);
+  late final FeedState _feed = FeedState(widget.api);
+  int _tab = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _auth.addListener(_onAuth);
+  }
+
+  void _onAuth() {
+    if (_auth.isLoggedIn) {
+      _feed.refresh();
+    }
+    setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _auth.removeListener(_onAuth);
+    super.dispose();
+  }
+
+  void _openProfile(int userId) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ProfileScreen(
+          api: widget.api,
+          auth: _auth,
+          userId: userId,
+        ),
+      ),
+    );
+  }
+
+  void _compose() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ComposeScreen(
+          api: widget.api,
+          onPosted: _feed.refresh,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Flutter Demo',
+      title: 'XClone-DSA',
+      debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: .fromSeed(seedColor: Colors.deepPurple),
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
+        useMaterial3: true,
       ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
-    );
-  }
-}
-
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
-
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
-  final String title;
-
-  @override
-  State<MyHomePage> createState() => _MyHomePageState();
-}
-
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
-
-  void _incrementCounter() {
-    setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
-    return Scaffold(
-      appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
-        title: Text(widget.title),
-      ),
-      body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
-        child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          //
-          // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-          // action in the IDE, or press "p" in the console), to see the
-          // wireframe for each widget.
-          mainAxisAlignment: .center,
-          children: [
-            const Text('You have pushed the button this many times:'),
-            Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
+      home: !_auth.isLoggedIn
+          ? AuthScreen(auth: _auth)
+          : Scaffold(
+              body: IndexedStack(
+                index: _tab,
+                children: [
+                  HomeScreen(
+                    feed: _feed,
+                    onOpenProfile: _openProfile,
+                    onCompose: _compose,
+                  ),
+                  SearchScreen(api: widget.api, onOpenProfile: _openProfile),
+                  const SizedBox.shrink(), // FAB slot for compose
+                  TrendingScreen(api: widget.api),
+                  WhoToFollowScreen(
+                      api: widget.api, onOpenProfile: _openProfile),
+                ],
+              ),
+              bottomNavigationBar: NavigationBar(
+                selectedIndex: _tab == 2 ? 0 : _tab,
+                onDestinationSelected: (i) {
+                  if (i == 2) {
+                    _compose();
+                  } else {
+                    setState(() => _tab = i);
+                  }
+                },
+                destinations: const [
+                  NavigationDestination(icon: Icon(Icons.home), label: 'Home'),
+                  NavigationDestination(icon: Icon(Icons.search), label: 'Search'),
+                  NavigationDestination(
+                      icon: Icon(Icons.edit_note), label: 'Compose'),
+                  NavigationDestination(
+                      icon: Icon(Icons.trending_up), label: 'Trending'),
+                  NavigationDestination(
+                      icon: Icon(Icons.person), label: 'Profile'),
+                ],
+              ),
+              floatingActionButton: null,
+              drawer: Drawer(
+                child: ListView(
+                  children: [
+                    DrawerHeader(
+                      child: Text(
+                        _auth.me?.name ?? '',
+                        style: Theme.of(context).textTheme.headlineSmall,
+                      ),
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.people),
+                      title: const Text('Who to follow'),
+                      onTap: () {
+                        Navigator.pop(context);
+                        setState(() => _tab = 4);
+                      },
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.notifications),
+                      title: const Text('Notifications'),
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                NotificationsScreen(api: widget.api),
+                          ),
+                        );
+                      },
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.settings),
+                      title: const Text('Settings'),
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => SettingsScreen(
+                                api: widget.api, auth: _auth),
+                          ),
+                        );
+                      },
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.person),
+                      title: const Text('My profile'),
+                      onTap: () {
+                        Navigator.pop(context);
+                        if (_auth.me != null) {
+                          _openProfile(_auth.me!.id);
+                        }
+                      },
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ],
-        ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
-      ),
     );
   }
 }
