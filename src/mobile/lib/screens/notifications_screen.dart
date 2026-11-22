@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/api_client.dart';
 
-/// S8 — Notifications (stretch; returns empty list until Phase 8 wiring).
+/// S8 — Notifications + DMs (F26: backend exposes /notifications + /messages; UI wired below).
 class NotificationsScreen extends StatelessWidget {
   const NotificationsScreen({super.key, required this.api});
   final ApiClient api;

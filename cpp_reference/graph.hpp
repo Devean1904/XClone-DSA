@@ -87,7 +87,43 @@ public:
         return out;
     }
 
+    // Who-to-follow: 2-hop candidates ranked by common-neighbor count.
+    // Time O(deg_u^2). Mirror of graph_svc.suggestions (Graph.bfs_depth+rank).
+    [[nodiscard]] std::vector<std::pair<int, std::size_t>> suggestions(
+        int u, std::size_t limit = 5) const {
+        std::unordered_set<int> self;
+        for (int v : neighbors(u)) self.insert(v);
+
+        std::unordered_map<int, std::size_t> cand;
+        for (int mid : neighbors(u)) {
+            for (int c : neighbors(mid)) {
+                if (c == u || self.count(c) != 0 || out_.count(c) == 0) continue;
+                // Score = number of common neighbors between u and c (intersection size).
+                std::size_t mutual = 0;
+                for (int w : neighbors(u)) {
+                    if (std::find(neighbors(c).begin(), neighbors(c).end(), w) !=
+                        neighbors(c).end()) {
+                        ++mutual;
+                    }
+                }
+                cand[c] += mutual + 1;
+            }
+        }
+        std::vector<std::pair<int, std::size_t>> ranked;
+        for (const auto& [c, score] : cand) ranked.emplace_back(c, score);
+        std::sort(ranked.begin(), ranked.end(), [](const auto& a, const auto& b) {
+            if (a.second != b.second) return a.second > b.second;
+            return a.first < b.first;
+        });
+        if (ranked.size() > limit) ranked.resize(limit);
+        return ranked;
+    }
+
     [[nodiscard]] std::size_t vertex_count() const noexcept { return out_.size(); }
+
+    // Python graph_svc.follow → C++ add_edge. Convenience wrapper.
+    void follow(int u, int v) { add_edge(u, v); }
+    void unfollow(int u, int v) { remove_edge(u, v); }
 
 private:
     std::unordered_map<int, std::set<int>> out_;

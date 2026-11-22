@@ -1,7 +1,7 @@
 # TASK_TRACKER.md — Task List and Dependencies
 
-Status: `TODO` · `DOING` · `DONE` · `BLOCKED`  
-**Current: TASK-001…014 DONE (2026-11-22); next = TASK-DEMO (DEMO_SCRIPT rehearsal).** Update this file every session.
+| Status: `TODO` · `DOING` · `DONE` · `BLOCKED`  
+**Current: TASK-001…014 DONE (2026-11-22); TASK-015 F26–F28 DMs+Messages DONE; next = TASK-DEMO (DEMO_SCRIPT rehearsal).** Update this file every session.
 
 ---
 
@@ -163,4 +163,5 @@ Status: `TODO` · `DOING` · `DONE` · `BLOCKED`
 | 2026-11-20 | Documentation bootstrap | DONE (docs only) |
 | 2026-11-22 | TASK-001 bootstrap | DONE — toolchain + skeleton + /health + pytest |
 | 2026-11-22 | TASK-002…014 (Phases 1–10) | DONE in one session — see git log per-phase commits; pytest 111; flutter 4 tests; seed 50/200/300; web build; g++ demo exit 0; DEMO_SCRIPT written |
+| 2026-11-22 | TASK-015 — F26–F28 DMs (storage+API+UI) | DONE — migration 002, chat_svc, routes/chat.py, ChatState, MessagesScreen; E2E smoke user00→user01→user02; pytest 119; flutter analyze clean; flutter test 4 |
 | _next_ | TASK-DEMO | 10-step rehearsal + TEST_PLAN sign-off |

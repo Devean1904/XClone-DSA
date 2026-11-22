@@ -4,6 +4,7 @@ import 'api/api_client.dart';
 import 'screens/auth_screen.dart';
 import 'screens/compose_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/messages_screen.dart';
 import 'screens/notifications_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/search_screen.dart';
@@ -11,7 +12,10 @@ import 'screens/settings_screen.dart';
 import 'screens/trending_screen.dart';
 import 'screens/who_to_follow_screen.dart';
 import 'state/auth_state.dart';
+import 'state/chat_state.dart';
 import 'state/feed_state.dart';
+
+import 'models/models.dart';
 
 void main() {
   final api = ApiClient();
@@ -29,6 +33,7 @@ class XCloneApp extends StatefulWidget {
 class _XCloneAppState extends State<XCloneApp> {
   late final AuthState _auth = AuthState(widget.api);
   late final FeedState _feed = FeedState(widget.api);
+  late final ChatState _chat = ChatState(widget.api);
   int _tab = 0;
 
   @override
@@ -40,6 +45,7 @@ class _XCloneAppState extends State<XCloneApp> {
   void _onAuth() {
     if (_auth.isLoggedIn) {
       _feed.refresh();
+      _chat.refreshInbox();
     }
     setState(() {});
   }
@@ -58,6 +64,15 @@ class _XCloneAppState extends State<XCloneApp> {
           auth: _auth,
           userId: userId,
         ),
+      ),
+    );
+  }
+
+  void _openChat(User user) {
+    _chat.activePartner = user;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ChatThreadScreen(chat: _chat, partner: user),
       ),
     );
   }
@@ -85,13 +100,18 @@ class _XCloneAppState extends State<XCloneApp> {
       home: !_auth.isLoggedIn
           ? AuthScreen(auth: _auth)
           : Scaffold(
-              body: IndexedStack(
+              body:               IndexedStack(
                 index: _tab,
                 children: [
                   HomeScreen(
                     feed: _feed,
                     onOpenProfile: _openProfile,
                     onCompose: _compose,
+                  ),
+                  MessagesScreen(
+                    chat: _chat,
+                    authUserId: _auth.me?.id ?? 0,
+                    onOpenChat: _openChat,
                   ),
                   SearchScreen(api: widget.api, onOpenProfile: _openProfile),
                   const SizedBox.shrink(), // FAB slot for compose
@@ -101,17 +121,13 @@ class _XCloneAppState extends State<XCloneApp> {
                 ],
               ),
               bottomNavigationBar: NavigationBar(
-                selectedIndex: _tab == 2 ? 0 : _tab,
+                selectedIndex: _tab,
                 onDestinationSelected: (i) {
-                  if (i == 2) {
-                    _compose();
-                  } else {
-                    setState(() => _tab = i);
-                  }
+                  setState(() => _tab = i);
                 },
                 destinations: const [
                   NavigationDestination(icon: Icon(Icons.home), label: 'Home'),
-                  NavigationDestination(icon: Icon(Icons.search), label: 'Search'),
+                  NavigationDestination(icon: Icon(Icons.chat_bubble), label: 'Messages'),
                   NavigationDestination(
                       icon: Icon(Icons.edit_note), label: 'Compose'),
                   NavigationDestination(
@@ -150,6 +166,14 @@ class _XCloneAppState extends State<XCloneApp> {
                                 NotificationsScreen(api: widget.api),
                           ),
                         );
+                      },
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.message_outlined),
+                      title: const Text('Messages'),
+                      onTap: () {
+                        Navigator.pop(context);
+                        setState(() => _tab = 1);
                       },
                     ),
                     ListTile(

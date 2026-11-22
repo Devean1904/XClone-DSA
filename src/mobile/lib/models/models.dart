@@ -77,3 +77,44 @@ class Suggestion {
         mutual: j['mutual'] as int? ?? 0,
       );
 }
+
+class DMConversation {
+  const DMConversation({
+    required this.user,
+    required this.last,
+    required this.unread,
+  });
+  final User user;
+  final DM last;
+  final int unread;
+
+  factory DMConversation.fromJson(Map<String, dynamic> j) =>
+      DMConversation(
+        user: User.fromJson(j['user'] as Map<String, dynamic>),
+        last: DM.fromJson(j['last'] as Map<String, dynamic>),
+        unread: j['unread'] as int? ?? 0,
+      );
+}
+
+class DM {
+  const DM({
+    required this.id,
+    required this.senderId,
+    required this.recipientId,
+    required this.text,
+    required this.createdAt,
+  });
+  final int id;
+  final int senderId;
+  final int recipientId;
+  final String text;
+  final String createdAt;
+
+  factory DM.fromJson(Map<String, dynamic> j) => DM(
+        id: j['id'] as int,
+        senderId: j['sender_id'] as int,
+        recipientId: j['recipient_id'] as int,
+        text: j['text'] as String? ?? '',
+        createdAt: j['created_at'] as String? ?? '',
+      );
+}

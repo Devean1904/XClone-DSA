@@ -123,7 +123,7 @@ def create_app() -> FastAPI:
     app.include_router(trace_routes.router)
     app.include_router(timeline_routes.router)
 
-    for name in ("tweets", "social", "search", "media"):
+    for name in ("tweets", "social", "search", "media", "chat"):
         _include_optional(app, name)
 
     @app.websocket("/trace")

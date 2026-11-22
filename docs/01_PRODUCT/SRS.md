@@ -86,8 +86,10 @@
 | FR-071 | Seed script shall create 50 users and 200 tweets with follow edges. | M | F-22 |
 | FR-072 | `cpp_reference/` shall contain compiling mirrors of the five structures + main demo. | M | F-23 |
 | FR-080 | Notifications: enqueue per-user events and expose GET /notifications. | S | F-25 |
-| FR-081 | DMs: per-conversation FIFO queues. | S | F-26 |
-| FR-082 | Degree-of-separation screen via BFS. | S | F-27 |
+| FR-081 | DMs: per-conversation FIFO queues (SQLite `messages` table, `state.chat_queues`). | S | F-26 |
+| FR-082 | DM API: `GET /messages` (inbox), `GET /messages/{user_id}` (thread), `POST /messages/{user_id}` (send), `GET /search/users?q=`. | S | F-27 |
+| FR-083 | Messages UI: inbox + full-thread screen with send form (Flutter). | S | F-28 |
+| FR-084 | Degree-of-separation screen via BFS. | S | F-29 |
 
 ## 2. Non-functional requirements
 

@@ -3,33 +3,26 @@
 All notable changes to this project are documented here.  
 Format: Keep a Changelog (adapted). Versions: SemVer.
 
-## [0.1.0] — 2026-11-22 (Phases 1–10 implementation complete)
+## [0.2.0] — 2026-11-22 (Stretch F-26…F-28: DMs)
 
 ### Added
-- **Phase 1 `core_dsa`:** TraceEmitter + TracedStructure + TQueue/TStack/Trie/AVLTree/Graph; unit tests.
-- **Phase 2 server:** config/errors/security (PBKDF2+JWT), SQLite `001_init.sql`, TraceFrame middleware, auth/trace/timeline routes, WS `/trace` hub, lifespan workers.
-- **Phase 3:** ingest→fanout→index→trending pipeline, graph/timeline/tweet services, social routes, snowflake IDs.
-- **Phase 4:** Trie search/suggest + AVL trending endpoints.
-- **Phase 5:** directory-tree avatar upload/serve with path_walk traces.
-- **Phase 6 Flutter:** ApiClient, models, auth/feed/undo state, 9 screens, shared widgets; `material_ui` imports (SDK deprecates `flutter/material.dart`); 4 tests.
-- **Phase 7 Tracer:** ThrottleScheduler (≤20 FPS) + RingBuffer(1000), TraceClient reconnect, log/code/canvas/complexity panes, pure draw modules for Queue/Stack/Trie/AVL/Graph; headless tests.
-- **Phase 8:** `scripts/seed.py` (50 users, ≥200 tweets, follows; `--reset` idempotent; password `DemoPass123`), `src/server/reindex.py` boot rebuild, firewall + `adb reverse` docs.
-- **Phase 9:** CORSMiddleware allowlist (`CORS_ORIGINS`), BaseUrl for avatars, `flutter build web`.
-- **Phase 10:** `cpp_reference/` C++17 mirrors + `main.cpp` demo; `DEMO_SCRIPT.md` (10 steps); README rewrite; continuity docs synced.
+- **F26 DMs (storage):** `002_chat.sql` (`messages` table, `schema_version=2`); `chat_svc.py` — `send`/`conversations`/`thread`/`search_users`; per-conversation FIFO TQueue in `state.chat_queues` (FR-081); `state.reset_state` clears queues.
+- **F27 DM API:** `GET /messages` (inbox), `GET /messages/{user_id}` (thread), `POST /messages/{user_id}` (send; text ≤1000), `GET /search/users?q=`.
+- **F28 Messages UI:** `ChatState`, `MessagesScreen` (inbox list + unread badges), `ChatThreadScreen` (full thread + send form), `main.dart` bottom nav + drawer entry.
+- **Tests:** `tests/test_api/test_chat.py` (TC-CHAT-001…009); updated `test_health.py` (schema_version=2), `test_db.py`, `seed.py` (reset FK fix); `flutter analyze` clean; `flutter test` 4 passed.
+- **C++ graph demo:** `graph.hpp.suggestions()` now uses `follow`/`unfollow` wrappers; `main.cpp` Graph section shows `suggestions(2)` with counts.
 
 ### Verified (2026-11-22)
-- `pytest -q` → **111 passed**
+- `pytest -q` → **119 passed**
 - `flutter analyze` → No issues; `flutter test` → **4 passed**
-- `flutter build web` → `build/web`
-- `seed.py --reset` → 50 users / 200 tweets / 300 follows + structure rebuild
-- `g++ -std=c++17 -Wall -Wextra main.cpp -o demo.exe` + run → all 5 sections
-- Tracer import smoke + draw/throttle/parse tests
+- `seed.py --reset` → 50 users / 200 tweets / 300 follows + structure rebuild (FK-safe reset)
+- `g++ -std=c++17 -Wall -Wextra main.cpp -o demo.exe` + run → all 5 sections print, Graph section shows suggestions
 
 ### Changed
-- `PROJECT_STATE.md`, `NEXT_TASK.md` (→ TASK-DEMO), `TASK_TRACKER.md` (001–014 DONE), `FEATURE_STATUS.md`, `AI_HANDOVER.md`, `README.md`.
+- `PROJECT_STATE.md`, `FEATURE_STATUS.md` (F-26 VERIFIED, F-27 VERIFIED, F-28 VERIFIED, F-29 stretch, rollup 21), `TASK_TRACKER.md` (TASK-015 DONE), `README.md` (9 screens + DM row), `FEATURE_MATRIX.md` (F-26–F-28 VERIFIED), `SRS.md` (FR-081–083).
 
 ### Known remaining (manual)
-- Live 10-step TC-E2E on device/Chrome; Tracer WS soak; physical phone AC-F21; optional GIF/screenshots.
+- Live 10-step TC-E2E on device/Chrome; Tracer WS soak; physical phone AC-F21; optional GIF/screenshots; Notifications depth (F-25).
 
 ---
 

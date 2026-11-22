@@ -7,7 +7,7 @@ from src.server.db import connection as db
 
 def test_migrations_apply(temp_db) -> None:
     """TC-DB-001: schema_version=1; FK check clean."""
-    assert db.schema_version() == 1
+    assert db.schema_version() == 2
     fk = db.query("PRAGMA foreign_key_check")
     assert fk == []
 
@@ -23,4 +23,4 @@ def test_schema_tables_exist(temp_db) -> None:
 def test_init_schema_idempotent(temp_db) -> None:
     v1 = db.init_schema()
     v2 = db.init_schema()
-    assert v1 == v2 == 1
+    assert v1 == v2 == 2

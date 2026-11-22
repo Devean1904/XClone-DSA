@@ -62,7 +62,8 @@ def _now(offset_s: int = 0) -> str:
 def _reset_db() -> None:
     """Drop all demo tables and re-apply migrations (destructive)."""
     conn = db.get_conn()
-    for table in ("notifications", "follows", "tweets", "users", "meta"):
+    # Drop child tables first, then parents (messages → users; mentions → messages if any)
+    for table in ("messages", "notifications", "follows", "tweets", "users", "meta"):
         conn.execute(f"DROP TABLE IF EXISTS {table}")
     conn.commit()
     db.init_schema()

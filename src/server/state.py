@@ -81,6 +81,7 @@ class AppState:
         self.search_trie = Trie("search", self.emitter)
         self.trending_avl = AVLTree("trending", self.emitter)
         self.timelines: dict[int, TQueue] = {}
+        self.chat_queues: dict[tuple[int, int], TQueue] = {}
         self.ingest_q: TQueue = TQueue("ingest", self.emitter)
         self.fanout_q: TQueue = TQueue("fanout", self.emitter)
         self.index_q: TQueue = TQueue("index", self.emitter)
@@ -116,6 +117,7 @@ def reset_state() -> None:
     state.search_trie = Trie("search", state.emitter)
     state.trending_avl = AVLTree("trending", state.emitter)
     state.timelines.clear()
+    state.chat_queues.clear()
     state.ingest_q = TQueue("ingest", state.emitter)
     state.fanout_q = TQueue("fanout", state.emitter)
     state.index_q = TQueue("index", state.emitter)

@@ -1,7 +1,7 @@
 # FEATURE_STATUS.md — Live Feature Status Board
 
 > Sync with `FEATURE_MATRIX.md`. Status values: PLANNED · IN_PROGRESS · DONE · VERIFIED · CUT.  
-> **VERIFIED = AC passed with evidence.** Last updated: 2026-11-22 (Phases 1–10 code complete).
+> **VERIFIED = AC passed with evidence.** Last updated: 2026-11-22 (Phases 1–10 + DMs F-26…F-28 code complete).
 
 | ID | Feature | Phase | Status | Evidence / AC ref | Updated |
 |----|---------|-------|--------|-------------------|---------|
@@ -30,14 +30,16 @@
 | F-23 | cpp_reference | 10 | VERIFIED | g++ compile exit 0; demo.exe runs 5 sections (AC-F23-1) | 2026-11-22 |
 | F-24 | Demo script | 10 | DONE (script) | DEMO_SCRIPT.md 10-step matrix; live 10/10 = rehearsal | 2026-11-22 |
 | F-25 | Notifications UI | stretch | PLANNED (cut 1st) | — | 2026-11-20 |
-| F-26 | DMs | stretch | PLANNED (cut 2nd) | — | 2026-11-20 |
-| F-27 | Degree of separation | stretch | PLANNED (cut 3rd) | — | 2026-11-20 |
+| F-26 | DMs (storage: per-conversation FIFO + SQLite) | stretch | VERIFIED | TQueue + DB migration 002, 9 TC-CHAT-*, E2E smoke | 2026-11-22 |
+| F-27 | DM API + SRS FR-081/082 | stretch | VERIFIED | GET /messages, GET /messages/{id}, POST /messages/{id}, GET /search/users | 2026-11-22 |
+| F-28 | Messages UI (inbox + thread) | stretch | VERIFIED | MessagesScreen + ChatThreadScreen; flutter analyze/test green | 2026-11-22 |
+| F-29 | Degree of separation | stretch | PLANNED (cut 3rd) | — | 2026-11-20 |
 
 ## Rollup
 
 | Status | Count |
 |--------|-------|
-| VERIFIED | 18 |
+| VERIFIED | 21 |
 | DONE (unverified / partial live) | 6 |
 | IN_PROGRESS | 0 |
 | PLANNED | 3 (stretch cuts) |

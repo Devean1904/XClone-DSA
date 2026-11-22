@@ -48,8 +48,10 @@ DSA family legend: **Q**=Queue, **S**=Stack, **T**=Tree, **G**=Graph.
 | ID | Feature | FR | Family | Cut priority |
 |----|---------|----|--------|--------------|
 | F-25 | Notifications UI | FR-040 | Q | 1st cut |
-| F-26 | DMs (per-conversation queue) | FR-041 | Q | 2nd cut |
-| F-27 | Degree-of-separation screen | FR-042 | G | 3rd cut |
+| F-26 | DMs (per-conversation storage queue + SQLite) | FR-081 | Q | now VERIFIED |
+| F-27 | DM API routes (inbox/thread/send/search) | FR-082 | Q | now VERIFIED |
+| F-28 | Messages UI (inbox + thread) | FR-083 | Q | now VERIFIED |
+| F-29 | Degree-of-separation screen | FR-042 | G | 3rd cut |
 
 Never cut: F-01…F-12, F-13…F-18, F-19, F-20, F-24 (the 10-step demo contract).
 
@@ -67,3 +69,4 @@ Never cut: F-01…F-12, F-13…F-18, F-19, F-20, F-24 (the 10-step demo contract
 | F-13…F-18 | FR-020…025 | TASK-002/011 | TC-TRACE-001… |
 | F-19 | FR-030 | TASK-010 | TC-AND-001… (flutter test) |
 | F-20 | FR-031 | TASK-013 | TC-WEB-001… |
+| F-26–F-28 | FR-081…083 | TASK-015 | TC-CHAT-001… (9 tests) + E2E smoke |

@@ -7,10 +7,10 @@
 | Field | Value |
 |-------|-------|
 | Project name | XClone-DSA |
-| Version | 0.1.0 |
+| Version | 0.2.0 (DM stretch: F-26…F-28) |
 | Repository root | `E:\College\DSA 2` |
 | Documentation package version | 1.0 |
-| Last verified state update | 2026-11-22 (Phases 0–10 executed in-session) |
+| Last verified state update | 2026-11-22 (Phases 0–10 + DMs F-26…F-28 executed in-session) |
 
 ## Current development phase
 
@@ -28,16 +28,18 @@ Overall progress: docs ✅ · env ✅ · core_dsa ✅ · server ✅ · Android �
 | Health endpoint | VERIFIED | `GET /health` → 200 `{"status":"ok"}` |
 | core_dsa (5 structures + emitter) | VERIFIED | Phase 1 commit; unit tests green |
 | Server auth/pipeline/search/media | VERIFIED | Phases 2–5; `pytest -q` green |
-| Flutter Android app (9 screens) | VERIFIED | Phase 6; `flutter analyze` clean; 4 tests |
+| Flutter Android app (9 screens incl. Messages) | VERIFIED | Phases 6 + DM UI; `flutter analyze` clean; 5 flutter tests |
+| Direct Messages (F26–F28) | VERIFIED | migration 002, chat_svc, routes/chat.py, Messages UI; E2E smoke user00→user01→user02; TC-CHAT-001…009 |
 | Tkinter Tracer 4-pane GUI | VERIFIED | Phase 7; import smoke + 10 trace tests |
 | Seed + boot rebuild | VERIFIED | `scripts/seed.py --reset` → 50 users / 200 tweets / 300 follows; 3 seed tests |
 | CORS + Flutter web | VERIFIED | 3 CORS tests; `flutter build web` → `build/web` |
 | cpp_reference | VERIFIED | `g++ -std=c++17 -Wall -Wextra main.cpp -o demo.exe` exit 0; `demo.exe` prints all 5 structures |
 | DEMO_SCRIPT.md | VERIFIED (written) | 10-step matrix matches TC-E2E |
-| Last successful test run | 2026-11-22 | `pytest -q` → **111 passed**; `flutter test` → 4 passed |
+| Last successful test run | 2026-11-22 | `pytest -q` → **119 passed**; `flutter test` → 4 passed |
 | Android APK | NOT BUILT on device | `flutter run`/`build apk` available; physical device pass remains demo-day |
 | Tracer live GUI | CODE VERIFIED | headless tests; interactive WS session is demo-day |
 | Chrome E2E 10/10 | PENDING | manual TC-E2E during rehearsal |
+| 9-vs-now `messages_screen` + `ChatThreadScreen` + `ChatState` | VERIFIED | MessagesScreen + ChatThreadScreen + ChatState in `src/mobile/lib` |
 
 ## Completed modules
 
@@ -47,13 +49,12 @@ Overall progress: docs ✅ · env ✅ · core_dsa ✅ · server ✅ · Android �
 - **Phase 3:** tweet pipeline workers, graph_svc, timeline_svc, social routes.
 - **Phase 4:** search_svc (Trie) + trending (AVL) routes.
 - **Phase 5:** media_svc avatar directory-tree upload/serve.
-- **Phase 6:** Flutter app — api/models/state/screens/widgets; material_ui import (this Flutter build deprecates `flutter/material.dart`).
+- **Phase 6:** Flutter app — api/models/state/screens/widgets; material_ui import.
 - **Phase 7:** `src/tracer_gui` — console, ws_client, throttle, 4 panes, 5 draw modules.
 - **Phase 8:** `scripts/seed.py`, `src/server/reindex.py` (boot rebuild), firewall/adb docs.
 - **Phase 9:** CORS allowlist in `main.py`, BaseUrl avatars, `flutter build web`.
 - **Phase 10:** `cpp_reference/*` + `DEMO_SCRIPT.md` + README rewrite + this doc sync.
-
-## In-progress modules
+- **F-26…F-28 (2026-11-22):** migration `002_chat.sql`, `chat_svc.py` (per-conversation FIFO TQueue), `routes/chat.py`, `ChatState`, `MessagesScreen` + `ChatThreadScreen` in Flutter; TC-CHAT-001…009; E2E smoke user00→user01→user02 (send/reply/inbox/thread verified).
 
 - (none — implementation complete; manual demo rehearsal remains)
 
@@ -63,6 +64,7 @@ Overall progress: docs ✅ · env ✅ · core_dsa ✅ · server ✅ · Android �
 2. Chrome 10-step TC-E2E (AC-F20-2) — needs browser session.
 3. Tracer live WS against running server (AC-F14…F18 interactive) — GUI starts; full pane soak is rehearsal.
 4. GIF/screenshots for defense deck (optional).
+5. Notifications screen depth (F-25 stretch).
 
 ## Known bugs
 

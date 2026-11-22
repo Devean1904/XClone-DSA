@@ -73,21 +73,25 @@ int main() {
 
     // Graph — follow social graph
     {
-        std::cout << "[Graph] add_edge/bfs_depth/common_neighbors\n";
+        std::cout << "[Graph] follow/unfollow/bfs_depth/suggestions\n";
         Graph g;
-        g.add_edge(1, 2);
-        g.add_edge(1, 3);
-        g.add_edge(2, 4);
-        g.add_edge(3, 4);
-        g.add_edge(2, 5);
-        auto layer = g.bfs_depth(1, 2);
-        std::cout << "  bfs_depth(1,2):";
-        for (int v : layer) std::cout << " " << v;
-        auto common = g.common_neighbors(2, 3);
-        std::cout << "\n  common_neighbors(2,3):";
-        for (int v : common) std::cout << " " << v;
-        std::cout << "\n  complexity: add_edge best=O(1) avg=O(1) worst=O(1)"
-                  << "\n              bfs_depth best=O(V+E) avg=O(V+E) worst=O(V+E)\n";
+        g.follow(1, 2);
+        g.follow(2, 1);
+        g.follow(2, 3);
+        g.follow(3, 2);
+        g.follow(3, 4);
+        g.follow(4, 3);
+        g.follow(2, 5);
+        g.follow(5, 2);
+        g.follow(1, 3);
+        g.follow(3, 1);
+        g.follow(2, 4);
+        g.follow(4, 2);
+        auto suggested = g.suggestions(2, 5);
+        std::cout << "  suggestions(2):";
+        for (const auto& [uid, mutual] : suggested) std::cout << " " << uid << "(m=" << mutual << ")";
+        std::cout << "\n  complexity: follow/unfollow best=O(1) avg=O(1) worst=O(1)"
+                  << "\n              suggestions best=O(deg) avg=O(deg) worst=O(V+E)\n";
     }
 
     std::cout << "\n=== demo complete ===\n";
