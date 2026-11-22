@@ -9,3 +9,9 @@ uploads/
 .env
 .flutter-plugins
 .flutter-plugins-dependencies
+
+# cpp build artifacts
+cpp_reference/*.exe
+cpp_reference/err*.txt
+cpp_reference/out.txt
+cpp_reference/*.o
