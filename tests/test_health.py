@@ -1,11 +1,11 @@
-from fastapi.testclient import TestClient
+"""TC-HEALTH-001: GET /health."""
 
-from src.server.main import app
-
-client = TestClient(app)
+from __future__ import annotations
 
 
-def test_health_returns_200() -> None:
+def test_health_returns_200(client) -> None:
     resp = client.get("/health")
     assert resp.status_code == 200
-    assert resp.json() == {"status": "ok"}
+    body = resp.json()
+    assert body["status"] == "ok"
+    assert body["schema_version"] == 1
