@@ -2,15 +2,13 @@
 
 from __future__ import annotations
 
-import os
-import tempfile
 from pathlib import Path
 
 import pytest
 
 
 @pytest.fixture()
-def temp_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+def temp_db(tmp_path: Path):
     """Point server DB at a fresh temp file and apply schema."""
     db_file = tmp_path / "test.db"
     from src.server.db import connection as db
@@ -25,11 +23,14 @@ def temp_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 
 @pytest.fixture()
 def client(temp_db):
-    """TestClient with lifespan (schema already applied by temp_db)."""
+    """TestClient with lifespan; background workers stopped so tests own the pipeline."""
     from fastapi.testclient import TestClient
 
     from src.server.main import create_app
+    from src.server.workers.runtime import stop_workers
 
     app = create_app()
     with TestClient(app) as c:
+        stop_workers()  # deterministic drain_sync in tests
         yield c
+    stop_workers()
