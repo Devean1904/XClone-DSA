@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../api/api_client.dart';
+import '../config/base_url.dart';
 import '../models/models.dart';
 
 /// Reusable tweet card (COMPONENT_LIBRARY).
@@ -18,7 +19,7 @@ class TweetCard extends StatelessWidget {
       child: ListTile(
         leading: CircleAvatar(
           backgroundImage: a.avatarUrl != null
-              ? NetworkImage('http://10.0.2.2:4000${a.avatarUrl}')
+              ? NetworkImage('${BaseUrl.value}${a.avatarUrl}')
               : null,
           child: a.avatarUrl == null
               ? Text(a.name.isNotEmpty ? a.name[0].toUpperCase() : '?')
@@ -60,7 +61,7 @@ class AvatarView extends StatelessWidget {
     return CircleAvatar(
       radius: size / 2,
       backgroundImage: user.avatarUrl != null
-          ? NetworkImage('http://10.0.2.2:4000${user.avatarUrl}')
+          ? NetworkImage('${BaseUrl.value}${user.avatarUrl}')
           : null,
       child: user.avatarUrl == null
           ? Text(user.name.isNotEmpty ? user.name[0].toUpperCase() : '?')

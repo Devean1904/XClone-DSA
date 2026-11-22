@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
@@ -80,6 +81,29 @@ def create_app() -> FastAPI:
     app = FastAPI(title="XClone-DSA", version="0.1.0", lifespan=lifespan)
     app.add_middleware(TraceFrameMiddleware)
     install_exception_handlers(app)
+
+    # CORS for Flutter web / Chrome demo (FR-054, AC-F20-3): allowlisted origins only.
+    # Env CORS_ORIGINS = comma-separated list; default = common local web dev ports.
+    from fastapi.middleware.cors import CORSMiddleware
+
+    origins = [
+        o.strip()
+        for o in os.getenv(
+            "CORS_ORIGINS",
+            "http://localhost:8080,http://127.0.0.1:8080,"
+            "http://localhost:8081,http://127.0.0.1:8081,"
+            "http://localhost:5000,http://127.0.0.1:5000",
+        ).split(",")
+        if o.strip()
+    ]
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=origins,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["*"],
+        expose_headers=["X-Trace-Id"],
+    )
 
     @app.exception_handler(RequestValidationError)
     async def _validation(request: Request, exc: RequestValidationError) -> JSONResponse:
