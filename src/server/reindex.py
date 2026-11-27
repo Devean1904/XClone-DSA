@@ -53,7 +53,9 @@ def rebuild_from_db(*, max_tweet_index: int = 5000, timeline_cap: int | None = N
         text = str(t["text"] or "")
 
         if aid not in celebrity_ids:
-            for fid in followers_of.get(aid, ()):
+            recipients = set(followers_of.get(aid, ()))
+            recipients.add(aid)
+            for fid in recipients:
                 state.timeline_for(fid).enqueue(tid, evict_if_full=cap)
 
         words = [w.casefold() for w in _TOKEN_RE.findall(text) if len(w) > 1]

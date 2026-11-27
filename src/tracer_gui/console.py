@@ -67,6 +67,10 @@ class TracerApp:
 
         view_menu = tk.Menu(menubar, tearoff=0)
         view_menu.add_command(label="Reset layout", command=self._reset_layout)
+        view_menu.add_checkbutton(
+            label="Show request frames",
+            command=self._toggle_frames,
+        )
         menubar.add_cascade(label="View", menu=view_menu)
 
         help_menu = tk.Menu(menubar, tearoff=0)
@@ -103,17 +107,26 @@ class TracerApp:
         vpaned.add(canvas_host, weight=1)
         self.canvas = CanvasPane(canvas_host)
 
-        # bottom strip
-        strip = ttk.Frame(self.root, height=80)
+        # bottom strip for educational complexity and explanations
+        strip = ttk.Frame(self.root, height=140)
         strip.pack(fill="x", side="bottom")
-        self.complexity = ComplexityPane(strip)
+
+        # Top line status header for strip
+        status_bar = ttk.Frame(strip)
+        status_bar.pack(fill="x", side="bottom", padx=6, pady=2)
         self.status_var = tk.StringVar(value="disconnected")
-        self.dot = tk.Canvas(strip, width=14, height=14, highlightthickness=0)
+        self.dot = tk.Canvas(status_bar, width=14, height=14, highlightthickness=0)
         self.dot.pack(side="right", padx=10)
-        ttk.Label(strip, textvariable=self.status_var).pack(side="right", padx=6)
+        ttk.Label(status_bar, textvariable=self.status_var).pack(side="right", padx=6)
+
+        self.complexity = ComplexityPane(strip)
 
     def _reset_layout(self) -> None:
         self.root.geometry("1280x800")
+
+    def _toggle_frames(self) -> None:
+        self.log.show_frames = not self.log.show_frames
+        self.log._rebuild()
 
     def _about(self) -> None:
         import tkinter as tk
@@ -176,9 +189,21 @@ class TracerApp:
     def _ingest(self, event: dict[str, Any]) -> None:
         self.ring.push(event)
         self.log.append(event)
+        # skip pane updates for request-frame noise unless toggled on
+        if (
+            not self.log.show_frames
+            and str(event.get("block_id", "")) in ("frame.enter", "frame.exit")
+        ):
+            return
         # immediate light update of panes, heavy canvas redraw throttled
         dsa = event.get("dsa") or {}
-        self.code.show(str(event.get("block_id", "")), str(event.get("code_snippet", "")), 1)
+        self.code.show(
+            str(event.get("block_id", "")),
+            str(event.get("code_snippet", "")),
+            1,
+            dsa=dsa,
+            endpoint=str(event.get("endpoint", "")),
+        )
         self.complexity.show(dsa)
         dsa_type = str(dsa.get("type") or "Unknown")
         state = event.get("state") or {}
@@ -190,7 +215,13 @@ class TracerApp:
     def _on_log_select(self, event: dict[str, Any]) -> None:
         self._selected = event
         dsa = event.get("dsa") or {}
-        self.code.show(str(event.get("block_id", "")), str(event.get("code_snippet", "")), 1)
+        self.code.show(
+            str(event.get("block_id", "")),
+            str(event.get("code_snippet", "")),
+            1,
+            dsa=dsa,
+            endpoint=str(event.get("endpoint", "")),
+        )
         self.complexity.show(dsa)
         state = event.get("state") or {}
         if "rotation" in dsa and "rotation" not in state:

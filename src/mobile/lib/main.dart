@@ -16,6 +16,7 @@ import 'state/chat_state.dart';
 import 'state/feed_state.dart';
 
 import 'models/models.dart';
+import 'widgets/widgets.dart';
 
 void main() {
   final api = ApiClient();
@@ -31,10 +32,13 @@ class XCloneApp extends StatefulWidget {
 }
 
 class _XCloneAppState extends State<XCloneApp> {
+  final GlobalKey<NavigatorState> _navKey = GlobalKey<NavigatorState>();
   late final AuthState _auth = AuthState(widget.api);
   late final FeedState _feed = FeedState(widget.api);
   late final ChatState _chat = ChatState(widget.api);
   int _tab = 0;
+  bool _isDark = true;
+  bool _showSplash = true;
 
   @override
   void initState() {
@@ -57,12 +61,26 @@ class _XCloneAppState extends State<XCloneApp> {
   }
 
   void _openProfile(int userId) {
-    Navigator.of(context).push(
+    _navKey.currentState?.push(
       MaterialPageRoute(
         builder: (_) => ProfileScreen(
           api: widget.api,
           auth: _auth,
           userId: userId,
+          isDark: _isDark,
+          onToggleTheme: _setTheme,
+          onMessage: _openChat,
+        ),
+      ),
+    );
+  }
+
+  void _openWhoToFollow() {
+    _navKey.currentState?.push(
+      MaterialPageRoute(
+        builder: (_) => WhoToFollowScreen(
+          api: widget.api,
+          onOpenProfile: _openProfile,
         ),
       ),
     );
@@ -70,7 +88,7 @@ class _XCloneAppState extends State<XCloneApp> {
 
   void _openChat(User user) {
     _chat.activePartner = user;
-    Navigator.of(context).push(
+    _navKey.currentState?.push(
       MaterialPageRoute(
         builder: (_) => ChatThreadScreen(chat: _chat, partner: user),
       ),
@@ -78,7 +96,7 @@ class _XCloneAppState extends State<XCloneApp> {
   }
 
   void _compose() {
-    Navigator.of(context).push(
+    _navKey.currentState?.push(
       MaterialPageRoute(
         builder: (_) => ComposeScreen(
           api: widget.api,
@@ -88,19 +106,44 @@ class _XCloneAppState extends State<XCloneApp> {
     );
   }
 
+  ThemeData get _lightTheme => ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+            seedColor: Colors.deepPurple, brightness: Brightness.light),
+        useMaterial3: true,
+        scaffoldBackgroundColor: const Color(0xFFFAFAFA),
+      );
+
+  ThemeData get _darkTheme => ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+            seedColor: Colors.deepPurple, brightness: Brightness.dark),
+        useMaterial3: true,
+        scaffoldBackgroundColor: const Color(0xFF121212),
+        cardColor: const Color(0xFF1E1E1E),
+      );
+
+  void _setTheme(bool dark) {
+    setState(() => _isDark = dark);
+  }
+
+  void _onVaultComplete() {
+    if (mounted) setState(() => _showSplash = false);
+  }
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: _navKey,
       title: 'XClone-DSA',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
-        useMaterial3: true,
-      ),
-      home: !_auth.isLoggedIn
+      theme: _lightTheme,
+      darkTheme: _darkTheme,
+      themeMode: _isDark ? ThemeMode.dark : ThemeMode.light,
+      home: _showSplash
+          ? VaultSplash(onComplete: _onVaultComplete)
+          : !_auth.isLoggedIn
           ? AuthScreen(auth: _auth)
           : Scaffold(
-              body:               IndexedStack(
+              body: IndexedStack(
                 index: _tab,
                 children: [
                   HomeScreen(
@@ -114,10 +157,17 @@ class _XCloneAppState extends State<XCloneApp> {
                     onOpenChat: _openChat,
                   ),
                   SearchScreen(api: widget.api, onOpenProfile: _openProfile),
-                  const SizedBox.shrink(), // FAB slot for compose
                   TrendingScreen(api: widget.api),
-                  WhoToFollowScreen(
-                      api: widget.api, onOpenProfile: _openProfile),
+                  if (_auth.me != null)
+                    ProfileScreen(
+                      api: widget.api,
+                      auth: _auth,
+                      userId: _auth.me!.id,
+                      isDark: _isDark,
+                      onToggleTheme: _setTheme,
+                    )
+                  else
+                    const SizedBox.shrink(),
                 ],
               ),
               bottomNavigationBar: NavigationBar(
@@ -129,14 +179,17 @@ class _XCloneAppState extends State<XCloneApp> {
                   NavigationDestination(icon: Icon(Icons.home), label: 'Home'),
                   NavigationDestination(icon: Icon(Icons.chat_bubble), label: 'Messages'),
                   NavigationDestination(
-                      icon: Icon(Icons.edit_note), label: 'Compose'),
+                      icon: Icon(Icons.search), label: 'Search'),
                   NavigationDestination(
                       icon: Icon(Icons.trending_up), label: 'Trending'),
                   NavigationDestination(
                       icon: Icon(Icons.person), label: 'Profile'),
                 ],
               ),
-              floatingActionButton: null,
+              floatingActionButton: FloatingActionButton(
+                onPressed: _compose,
+                child: const Icon(Icons.edit),
+              ),
               drawer: Drawer(
                 child: ListView(
                   children: [
@@ -151,7 +204,15 @@ class _XCloneAppState extends State<XCloneApp> {
                       title: const Text('Who to follow'),
                       onTap: () {
                         Navigator.pop(context);
-                        setState(() => _tab = 4);
+                        _openWhoToFollow();
+                      },
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.edit_note),
+                      title: const Text('New tweet'),
+                      onTap: () {
+                        Navigator.pop(context);
+                        _compose();
                       },
                     ),
                     ListTile(
@@ -185,7 +246,7 @@ class _XCloneAppState extends State<XCloneApp> {
                           context,
                           MaterialPageRoute(
                             builder: (_) => SettingsScreen(
-                                api: widget.api, auth: _auth),
+                                api: widget.api, auth: _auth, isDark: _isDark, onToggleTheme: _setTheme),
                           ),
                         );
                       },

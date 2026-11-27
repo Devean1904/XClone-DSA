@@ -7,7 +7,7 @@ void main() {
   testWidgets('app builds and shows auth screen when logged out',
       (WidgetTester tester) async {
     await tester.pumpWidget(XCloneApp(api: ApiClient()));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('XClone-DSA'), findsOneWidget);
     expect(find.text('Log in'), findsOneWidget);
   });

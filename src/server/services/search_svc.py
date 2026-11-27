@@ -45,7 +45,23 @@ def search(q: str, limit: int = 20) -> list[dict[str, Any]]:
             interaction="search.query",
             endpoint="GET /search",
             block_id="trie.postings+hydrate",
-            code_snippet="ids = trie.postings(q) + prefix_search(q)",
+            code_snippet=(
+                "def search(q, limit=20):\n"
+                "    q = q.strip().casefold()\n"
+                "    ids = []\n"
+                "    # exact-token postings along the trie path — O(len)\n"
+                "    ids.extend(state.search_trie.postings(q))\n"
+                "    if not q.startswith('#'):\n"
+                "        ids.extend(state.search_trie.postings(f'#{q}'))\n"
+                "    # prefix completions → union their posting lists\n"
+                "    for word in state.search_trie.prefix_search(q, limit=10):\n"
+                "        for tid in state.search_trie.postings(word):\n"
+                "            if tid not in ids:\n"
+                "                ids.append(tid)\n"
+                "    ordered = dedupe(ids)[: limit * 3]\n"
+                "    rows = hydrate_chunks(ordered)    # SELECT ... IN chunks of 100\n"
+                "    return rows[:limit]"
+            ),
             dsa={"type": "Trie", "op": "postings", "best": "O(len)", "avg": "O(len + out)", "worst": "O(N)", "why": "Lookup posting lists along the query path; hydrate matching tweets."},
             state={"q": q, "matches": len(ordered)},
         )
@@ -79,7 +95,18 @@ def suggest(q: str, limit: int = 10) -> list[str]:
             interaction="search.suggest",
             endpoint="GET /suggest",
             block_id="trie.prefix_search",
-            code_snippet="words = trie.prefix_search(q, limit=10)",
+            code_snippet=(
+                "def suggest(q, limit=10):\n"
+                "    q = q.strip().casefold()\n"
+                "    # walk to prefix node — O(len(q))\n"
+                "    node = trie._walk(q)\n"
+                "    results = []\n"
+                "    if node is not None:\n"
+                "        # DFS collect completions, stop at limit — O(len + out)\n"
+                "        trie._collect(node, q, results, limit)\n"
+                "    results.sort()\n"
+                "    return results[:limit]"
+            ),
             dsa={"type": "Trie", "op": "prefix_search", "best": "O(len)", "avg": "O(len + out)", "worst": "O(N)", "why": "Walk to prefix node then DFS completions (FR-042)."},
             state={"q": q, "count": len(results), "elapsed_ms": round(elapsed_ms, 3)},
         )
@@ -96,7 +123,16 @@ def trending(k: int = 10) -> list[dict[str, Any]]:
             interaction="trending.top",
             endpoint="GET /trending",
             block_id="avl.top_k",
-            code_snippet="topics = avl.top_k(10)",
+            code_snippet=(
+                "def trending(k=10):\n"
+                "    pairs = state.trending_avl.top_k(k)\n"
+                "    # inside top_k —\n"
+                "    #   pairs = []\n"
+                "    #   inorder_collect(root, pairs)      # O(n) walk\n"
+                "    #   pairs.sort(key=score, reverse=True)  # O(n log n)\n"
+                "    #   return pairs[:k]                  # take top k\n"
+                "    return [{'topic': t, 'score': s} for t, s in pairs]"
+            ),
             dsa={"type": "AVL", "op": "top_k", "best": "O(log n + k)", "avg": "O(n log n)", "worst": "O(n log n)", "why": "Read highest scores from balanced tree for trending board (FR-043)."},
             state={"k": k, "count": len(pairs)},
         )

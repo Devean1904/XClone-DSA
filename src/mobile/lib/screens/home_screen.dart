@@ -13,9 +13,23 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Home')),
+      appBar: AppBar(
+        title: const Text('Home'),
+        actions: [
+          if (onCompose != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: FilledButton.icon(
+                onPressed: onCompose,
+                icon: const Icon(Icons.edit, size: 18),
+                label: const Text('New Post'),
+              ),
+            ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton(
         onPressed: onCompose,
+        tooltip: 'Create tweet',
         child: const Icon(Icons.edit),
       ),
       body: RefreshIndicator(

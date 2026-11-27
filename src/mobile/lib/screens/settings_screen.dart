@@ -6,9 +6,11 @@ import '../state/auth_state.dart';
 
 /// S9 — Settings/About (minimal).
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key, required this.api, required this.auth});
+  const SettingsScreen({super.key, required this.api, required this.auth, this.isDark = true, this.onToggleTheme});
   final ApiClient api;
   final AuthState auth;
+  final bool isDark;
+  final ValueChanged<bool>? onToggleTheme;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -46,6 +48,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
             trailing: IconButton(
               icon: const Icon(Icons.refresh),
               onPressed: _ping,
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.brightness_6),
+            title: const Text('Theme'),
+            trailing: Switch(
+              value: widget.isDark,
+              onChanged: widget.onToggleTheme == null
+                  ? null
+                  : (v) => widget.onToggleTheme!(v),
             ),
           ),
           const ListTile(

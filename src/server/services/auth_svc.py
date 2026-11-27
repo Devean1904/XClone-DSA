@@ -90,7 +90,22 @@ def signup(handle: str, name: str, password: str) -> dict[str, Any]:
             interaction="auth.signup",
             endpoint="POST /auth/signup",
             block_id="auth.init_structures",
-            code_snippet="graph.add_vertex(uid); timeline[uid] = TQueue()",
+            code_snippet=(
+                "def signup(handle, name, password):\n"
+                "    ...  # validate, hash password, INSERT INTO users ...\n"
+                "    user_id = int(cur.lastrowid)\n"
+                "    # FR-004: initialize per-user DSA structures\n"
+                "    state.graph.add_vertex(user_id)    # graph vertex — O(1)\n"
+                "    state.timeline_for(user_id)       # get-or-create FIFO queue\n"
+                "    # state.timeline_for does:\n"
+                "    #   q = state.timelines.get(user_id)\n"
+                "    #   if q is None:\n"
+                "    #       q = TQueue(f'timeline:{user_id}', emitter)  # O(1)\n"
+                "    #       state.timelines[user_id] = q\n"
+                "    #   return q\n"
+                "    token = create_token(user_id, handle_l, secret)\n"
+                "    return {'token': token, 'user': profile(row)}"
+            ),
             dsa={"type": "Frame", "op": "signup", "best": "O(1)", "avg": "O(1)", "worst": "O(1)", "why": "Initialize per-user graph vertex and timeline queue."},
             state={"user_id": user_id, "handle": handle_l},
         )

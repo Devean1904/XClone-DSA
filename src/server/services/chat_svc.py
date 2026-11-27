@@ -84,7 +84,22 @@ def send(sender_id: int, recipient_id: int, text: str) -> dict[str, Any]:
             interaction="chat.send",
             endpoint="POST /messages/{user_id}",
             block_id="queue.enqueue_dm",
-            code_snippet="chat[uid_a][uid_b].enqueue(msg)",
+            code_snippet=(
+                "def send(sender_id, recipient_id, text):\n"
+                "    text = text.strip()\n"
+                "    if not text:\n"
+                "        raise Validation('message text must not be empty')\n"
+                "    if len(text) > 1000:\n"
+                "        raise Validation('message text must be ≤ 1000 characters')\n"
+                "    msg_id = next_snowflake()\n"
+                "    db.execute(\n"
+                "        'INSERT INTO messages(id, sender_id, recipient_id, '\n"
+                "        'text, created_at) VALUES(?, ?, ?, ?, ?)',\n"
+                "        (msg_id, sender_id, recipient_id, text, created))\n"
+                "    q = _queue_for(sender_id, recipient_id)   # pair FIFO\n"
+                "    q.enqueue(payload, evict_if_full=None)     # tail append — O(1)\n"
+                "    return {'status': 'sent', 'message': payload}"
+            ),
             dsa={
                 "type": "Queue",
                 "op": "enqueue",
@@ -140,7 +155,33 @@ def conversations(user_id: int) -> list[dict[str, Any]]:
             interaction="chat.inbox",
             endpoint="GET /messages",
             block_id="queue.drain_preview",
-            code_snippet="for pair: peek latest from FIFO/DB",
+            code_snippet=(
+                "def conversations(user_id):\n"
+                "    # one row per partner: MAX(id) = tail message (FR-081)\n"
+                "    rows = db.query(\n"
+                "        '''SELECT m.* FROM messages m\n"
+                "           JOIN (\n"
+                "             SELECT CASE WHEN sender_id = ?\n"
+                "                     THEN recipient_id ELSE sender_id END AS other_id,\n"
+                "                    MAX(id) AS last_id\n"
+                "             FROM messages\n"
+                "             WHERE sender_id = ? OR recipient_id = ?\n"
+                "             GROUP BY other_id\n"
+                "           ) t ON m.id = t.last_id\n"
+                "           ORDER BY m.id DESC''',\n"
+                "        (user_id, user_id, user_id))\n"
+                "    for row in rows:                # latest message per conversation\n"
+                "        other_id = (row['recipient_id']\n"
+                "                    if row['sender_id'] == user_id\n"
+                "                    else row['sender_id'])\n"
+                "        unread = db.scalar(\n"
+                "            'SELECT COUNT(*) FROM messages '\n"
+                "            'WHERE sender_id=? AND recipient_id=?',\n"
+                "            (other_id, user_id))\n"
+                "        out.append({'user': profile_of(other),\n"
+                "                    'last': row, 'unread': unread})\n"
+                "    return out"
+            ),
             dsa={
                 "type": "Queue",
                 "op": "peek",
@@ -182,7 +223,22 @@ def thread(user_id: int, other_id: int, limit: int = 100) -> list[dict[str, Any]
             interaction="chat.thread",
             endpoint=f"GET /messages/{other_id}",
             block_id="queue.drain",
-            code_snippet="drain(pair_queue, ascending id)",
+            code_snippet=(
+                "def thread(user_id, other_id, limit=100):\n"
+                "    rows = db.query(\n"
+                "        '''SELECT * FROM messages\n"
+                "           WHERE (sender_id = ? AND recipient_id = ?)\n"
+                "              OR (sender_id = ? AND recipient_id = ?)\n"
+                "           ORDER BY id ASC          # FIFO = send order\n"
+                "           LIMIT ?''',\n"
+                "        (user_id, other_id, other_id, user_id, limit))\n"
+                "    # keep in-memory pair queue warm for Tracer demos\n"
+                "    q = _queue_for(user_id, other_id)\n"
+                "    if len(q) == 0:\n"
+                "        for row in rows:            # replay into FIFO — O(k)\n"
+                "            q.enqueue(_msg_dict(row), evict_if_full=None)\n"
+                "    return [_msg_dict(r) for r in rows]"
+            ),
             dsa={
                 "type": "Queue",
                 "op": "dequeue",
@@ -198,17 +254,27 @@ def thread(user_id: int, other_id: int, limit: int = 100) -> list[dict[str, Any]
 
 
 def search_users(user_id: int, q: str, limit: int = 10) -> list[dict[str, Any]]:
-    """Find chat partners by handle/name prefix (demo multi-account helper)."""
-    term = (q or "").strip().lower()
+    """Find users by handle/name (strips leading @) with is_following status."""
+    term = (q or "").strip().lstrip("@").lower()
     if not term:
         return []
     rows = db.query(
         "SELECT * FROM users "
-        "WHERE id <> ? AND (handle LIKE ? OR name LIKE ?) "
+        "WHERE id <> ? AND (LOWER(handle) LIKE ? OR LOWER(name) LIKE ?) "
         "ORDER BY handle LIMIT ?",
-        (user_id, f"{term}%", f"{term}%", limit),
+        (user_id, f"%{term}%", f"%{term}%", limit),
     )
-    return [auth_svc.profile_of(r) for r in rows]
+    following_rows = db.query(
+        "SELECT followee_id FROM follows WHERE follower_id=?",
+        (user_id,),
+    )
+    following_ids = {int(r["followee_id"]) for r in following_rows}
+    out = []
+    for r in rows:
+        p = auth_svc.profile_of(r)
+        p["is_following"] = int(r["id"]) in following_ids
+        out.append(p)
+    return out
 
 
 # Keep config import referenced (MAX sizes live here for now)

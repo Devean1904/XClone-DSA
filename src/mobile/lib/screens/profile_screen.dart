@@ -1,9 +1,12 @@
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api/api_client.dart';
 import '../models/models.dart';
 import '../state/auth_state.dart';
 import '../widgets/widgets.dart';
+import 'edit_profile_screen.dart';
+import 'settings_screen.dart';
 
 /// S4 — Profile with follow toggle + avatar upload (me).
 class ProfileScreen extends StatefulWidget {
@@ -13,11 +16,17 @@ class ProfileScreen extends StatefulWidget {
     required this.auth,
     required this.userId,
     this.onBack,
+    this.isDark = true,
+    this.onToggleTheme,
+    this.onMessage,
   });
   final ApiClient api;
   final AuthState auth;
   final int userId;
   final VoidCallback? onBack;
+  final bool isDark;
+  final ValueChanged<bool>? onToggleTheme;
+  final void Function(User user)? onMessage;
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -74,11 +83,44 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _uploadAvatar() async {
-    // Demo: pick bytes via file_picker not wired; use a tiny placeholder PNG from assets.
-    // Real picker comes with image_picker in production; keep interface ready.
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Avatar upload: use API POST /users/me/avatar')),
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 512,
+        maxHeight: 512,
+      );
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      final name = picked.name;
+      final ext = name.toLowerCase().split('.').last;
+      final mime = ext == 'png' ? 'image/png' : 'image/jpeg';
+      await widget.api.postMultipart('/users/me/avatar', bytes, name, mime);
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Profile photo updated')),
+        );
+      }
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
+  }
+
+  Future<void> _editProfile() async {
+    final updated = await Navigator.push<User>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => EditProfileScreen(
+          api: widget.api,
+          auth: widget.auth,
+          user: _user!,
+        ),
+      ),
     );
+    if (updated != null) {
+      setState(() => _user = updated);
+      await _load();
+    }
   }
 
   @override
@@ -99,6 +141,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
         leading: widget.onBack != null
             ? BackButton(onPressed: widget.onBack)
             : null,
+        actions: [
+          if (_isMe)
+            TextButton.icon(
+              icon: const Icon(Icons.edit, size: 18),
+              label: const Text('Edit profile'),
+              onPressed: _editProfile,
+            ),
+          IconButton(
+            icon: const Icon(Icons.settings),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => SettingsScreen(
+                  api: widget.api,
+                  auth: widget.auth,
+                  isDark: widget.isDark,
+                  onToggleTheme: widget.onToggleTheme,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
       body: ListView(
         children: [
@@ -140,11 +204,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           const SizedBox(height: 16),
           if (!_isMe)
-            Center(
-              child: FollowButton(
-                following: _following,
-                onPressed: _toggleFollow,
-              ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                FollowButton(
+                  following: _following,
+                  onPressed: _toggleFollow,
+                ),
+                if (widget.onMessage != null) ...[
+                  const SizedBox(width: 12),
+                  FilledButton.icon(
+                    icon: const Icon(Icons.mail_outline, size: 18),
+                    label: const Text('Message'),
+                    onPressed: () => widget.onMessage!(u),
+                  ),
+                ],
+              ],
             ),
           const Divider(),
           // My tweets would go here (Phase 6 minimal: timeline snippet omitted)

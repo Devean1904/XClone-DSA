@@ -110,3 +110,38 @@ def test_follow_twice_idempotent(client) -> None:
     b = _user(client, "bob")
     assert client.post(f"/users/{b['user']['id']}/follow", headers=_auth(a)).status_code == 200
     assert client.post(f"/users/{b['user']['id']}/follow", headers=_auth(a)).status_code == 200
+
+
+def test_update_own_profile(client) -> None:
+    """TC-GRAPH-008: PATCH /users/me changes name+bio."""
+    a = _user(client, "alice")
+    r = client.patch(
+        "/users/me",
+        json={"name": "Alice X", "bio": "hello there"},
+        headers=_auth(a),
+    )
+    assert r.status_code == 200
+    body = r.json()
+    assert body["name"] == "Alice X"
+    assert body["bio"] == "hello there"
+    # persisted on public profile
+    prof = client.get(f"/users/{a['user']['id']}").json()
+    assert prof["name"] == "Alice X"
+    assert prof["bio"] == "hello there"
+
+
+def test_update_profile_validation(client) -> None:
+    """TC-GRAPH-009: empty name / oversized bio → 400."""
+    a = _user(client, "alice")
+    r = client.patch("/users/me", json={"name": "   "}, headers=_auth(a))
+    assert r.status_code == 400
+    r = client.patch("/users/me", json={"bio": "x" * 161}, headers=_auth(a))
+    assert r.status_code == 400
+    r = client.patch("/users/me", json={}, headers=_auth(a))
+    assert r.status_code == 400
+
+
+def test_update_profile_requires_auth(client) -> None:
+    """TC-GRAPH-010: 401 without token."""
+    r = client.patch("/users/me", json={"name": "X"})
+    assert r.status_code == 401

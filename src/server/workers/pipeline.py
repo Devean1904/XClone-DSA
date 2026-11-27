@@ -160,7 +160,23 @@ def _process_ingest(job: dict[str, Any]) -> None:
             interaction="pipeline.ingest",
             endpoint="worker:ingest",
             block_id="ingest.store",
-            code_snippet="INSERT INTO tweets(...); fanout_q.enqueue; index_q.enqueue",
+            code_snippet=(
+                "def _process_ingest(job):\n"
+                "    # store the tweet row (id is snowflake — time-ordered)\n"
+                "    db.execute(\n"
+                "        'INSERT OR REPLACE INTO tweets(id, author_id, text, '\n"
+                "        'parent_id, created_at) VALUES(?,?,?,?,?)',\n"
+                "        (job['tweet_id'], job['author_id'], job['text'],\n"
+                "         job.get('parent_id'), job['created_at']))\n"
+                "    # fan-out stage: push to follower timelines\n"
+                "    state.fanout_q.enqueue(\n"
+                "        {'tweet_id': job['tweet_id'],\n"
+                "         'author_id': job['author_id'],\n"
+                "         'text': job['text']})              # O(1)\n"
+                "    # index stage: build trie + trending scores\n"
+                "    state.index_q.enqueue(\n"
+                "        {'tweet_id': job['tweet_id'], 'text': job['text']})  # O(1)"
+            ),
             dsa={"type": "Queue", "op": "dequeue", "best": "O(1)", "avg": "O(1)", "worst": "O(1)", "why": "Pop job from ingest FIFO; fan out to downstream queues."},
             state={"tweet_id": job["tweet_id"]},
         )
@@ -187,14 +203,30 @@ def _process_fanout(job: dict[str, Any]) -> None:
                 interaction="pipeline.fanout.celebrity_skip",
                 endpoint="worker:fanout",
                 block_id="fanout.skip",
-                code_snippet="if author.celebrity: skip push  # fan-in at read",
+                code_snippet=(
+                    "def _process_fanout(job):\n"
+                    "    row = db.query_one(\n"
+                    "        'SELECT celebrity FROM users WHERE id=?',\n"
+                    "        (job['author_id'],))\n"
+                    "    celebrity = bool(row and row['celebrity'])\n"
+                    "    followers = db.query(\n"
+                    "        'SELECT follower_id FROM follows WHERE followee_id=?',\n"
+                    "        (job['author_id'],))\n"
+                    "    if celebrity:\n"
+                    "        # FR-024: >1000 followers → SKIP push (O(1))\n"
+                    "        # readers fan-in celebrity tweets at timeline read\n"
+                    "        return\n"
+                    "    # else: push path (see fanout.push)"
+                ),
                 dsa={"type": "Queue", "op": "skip", "best": "O(1)", "avg": "O(1)", "worst": "O(1)", "why": "Celebrity (>1000 followers): readers merge at timeline read."},
                 state={"tweet_id": tweet_id, "followers": len(follower_ids)},
             )
         )
         return
 
-    for fid in follower_ids:
+    recipients = set(follower_ids)
+    recipients.add(author_id)
+    for fid in recipients:
         q = state.timeline_for(fid)
         q.enqueue(tweet_id, evict_if_full=config.TIMELINE_CAP)
 
@@ -203,7 +235,16 @@ def _process_fanout(job: dict[str, Any]) -> None:
             interaction="pipeline.fanout",
             endpoint="worker:fanout",
             block_id="fanout.push",
-            code_snippet="for f in followers: timeline[f].enqueue(id, evict_if_full=800)",
+            code_snippet=(
+                "def _process_fanout(job):\n"
+                "    ...\n"
+                "    for fid in follower_ids:            # F followers\n"
+                "        q = state.timeline_for(fid)     # per-user FIFO\n"
+                "        q.enqueue(tweet_id,\n"
+                "                  evict_if_full=800)    # cap 800 → evict oldest\n"
+                "    # cost: O(1) per follower, O(F) total\n"
+                "    # eviction keeps each timeline ≤ 800 ids (FR-023)"
+            ),
             dsa={"type": "Queue", "op": "enqueue", "best": "O(1)", "avg": "O(1)/follower", "worst": "O(F)", "why": "Push id to each follower queue; cap 800 evicts oldest (FR-023)."},
             state={"tweet_id": tweet_id, "pushed_to": len(follower_ids)},
         )
@@ -227,7 +268,21 @@ def _process_index(job: dict[str, Any]) -> None:
             interaction="pipeline.index",
             endpoint="worker:index",
             block_id="index.trie_insert",
-            code_snippet="trie.insert(token, tweet_id) for each word/hashtag",
+            code_snippet=(
+                "def _process_index(job):\n"
+                "    text = job['text']\n"
+                "    words = [w.casefold()\n"
+                "             for w in TOKEN_RE.findall(text) if len(w) > 1]\n"
+                "    tags = [t.casefold() for t in TAG_RE.findall(text)]\n"
+                "    for w in set(words):                # index each unique word\n"
+                "        state.search_trie.insert(w, tweet_id)      # O(len)\n"
+                "    for t in set(tags):                 # index '#hashtag' too\n"
+                "        state.search_trie.insert(f'#{t}', tweet_id)\n"
+                "    # trending scores: hashtag +1.0, word +0.25\n"
+                "    for t in set(tags):\n"
+                "        cur = state.trending_avl.get(t) or 0.0    # O(log n)\n"
+                "        state.trending_avl.upsert(t, cur + 1.0)    # O(log n)"
+            ),
             dsa={"type": "Trie", "op": "insert", "best": "O(len)", "avg": "O(len)", "worst": "O(len)", "why": "Index tokens for search/autocomplete (FR-025)."},
             state={"tweet_id": tweet_id, "tokens": len(set(words)), "tags": tags},
         )
@@ -258,7 +313,15 @@ def _process_trending(job: dict[str, Any]) -> None:
             interaction="pipeline.trending",
             endpoint="worker:trending",
             block_id="trending.avl_upsert",
-            code_snippet="avl.upsert(topic, score + delta)",
+            code_snippet=(
+                "def _process_trending(job):\n"
+                "    topic = job['topic']\n"
+                "    delta = float(job.get('delta', 0.0))\n"
+                "    current = state.trending_avl.get(topic) or 0.0\n"
+                "    # upsert = BST insert/update + rebalance — O(log n)\n"
+                "    state.trending_avl.upsert(topic, current + delta)\n"
+                "    # read later via top_k: in-order collect + sort + slice"
+            ),
             dsa={"type": "AVL", "op": "upsert", "best": "O(log n)", "avg": "O(log n)", "worst": "O(log n)", "why": "Rebalance topic scores for trending board (FR-026)."},
             state={"topic": topic, "score": current, "delta": delta},
         )

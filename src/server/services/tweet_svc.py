@@ -57,7 +57,27 @@ def create(author_id: int, text: str, parent_id: int | None = None) -> dict[str,
             interaction="tweet.accept",
             endpoint="POST /tweets",
             block_id="tweet.enqueue_ingest",
-            code_snippet="ingest_q.enqueue(job)  # 202 Accepted",
+            code_snippet=(
+                "def create(author_id, text, parent_id=None):\n"
+                "    text = text.strip()\n"
+                "    if not text:\n"
+                "        raise Validation('tweet text must not be empty')\n"
+                "    if len(text) > 280:\n"
+                "        raise Validation('tweet text must be ≤ 280 characters')\n"
+                "    tweet_id = next_snowflake()      # time-ordered id\n"
+                "    job = {\n"
+                "        'tweet_id': tweet_id,\n"
+                "        'author_id': author_id,\n"
+                "        'text': text,\n"
+                "        'parent_id': parent_id,\n"
+                "        'created_at': _now(),\n"
+                "    }\n"
+                "    state.ingest_q.enqueue(job)      # FIFO ingest queue — O(1)\n"
+                "    # worker later: INSERT tweet → fanout → index → trending\n"
+                "    return {'status': 'accepted',\n"
+                "            'tweet_id': tweet_id,\n"
+                "            'trace_id': get_trace_id()}"
+            ),
             dsa={"type": "Queue", "op": "enqueue", "best": "O(1)", "avg": "O(1)", "worst": "O(1)", "why": "Accept job onto FIFO ingest queue; worker drains asynchronously."},
             state={"tweet_id": tweet_id, "author_id": author_id},
         )

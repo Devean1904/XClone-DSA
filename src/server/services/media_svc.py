@@ -48,7 +48,27 @@ def save_avatar(user_id: int, filename: str, content: bytes, content_type: str) 
             interaction="media.upload",
             endpoint="POST /users/me/avatar",
             block_id="media.path_walk",
-            code_snippet="path = uploads/aa/bb/id.ext; walk levels; write bytes",
+            code_snippet=(
+                "def save_avatar(user_id, filename, content, content_type):\n"
+                "    if content_type not in {'image/jpeg', 'image/png'}:\n"
+                "        raise Validation('avatar must be jpeg or png')\n"
+                "    if len(content) == 0 or len(content) > 2 * 1024 * 1024:\n"
+                "        raise Validation('avatar must be 1 byte … 2 MB')\n"
+                "    ext = 'png' if content_type == 'image/png' else 'jpg'\n"
+                "    # directory-tree sharding from user id — O(depth)\n"
+                "    uid_hex = f'{user_id:08x}'\n"
+                "    aa, bb = uid_hex[:2], uid_hex[2:4]\n"
+                "    rel_path = f'{aa}/{bb}/{uid_hex}.{ext}'\n"
+                "    # walk: uploads/ → aa/ → bb/ → file (create dirs)\n"
+                "    abs_dir = config.UPLOADS_DIR / aa / bb\n"
+                "    abs_dir.mkdir(parents=True, exist_ok=True)\n"
+                "    abs_file = abs_dir / f'{uid_hex}.{ext}'\n"
+                "    abs_file.write_bytes(content)    # write bytes at leaf\n"
+                "    db.execute('UPDATE users SET avatar_path=? WHERE id=?',\n"
+                "               (rel_path, user_id))\n"
+                "    return {'avatar_url': f'/uploads/{rel_path}',\n"
+                "            'path_walk': ['uploads', aa, bb, base]}"
+            ),
             dsa={"type": "Tree", "op": "path_walk", "best": "O(depth)", "avg": "O(depth)", "worst": "O(depth)", "why": "Directory-tree storage: walk 3 levels (O(depth)) then write file (FR-011/012)."},
             state={"user_id": user_id, "path_walk": path_walk, "bytes": len(content)},
         )

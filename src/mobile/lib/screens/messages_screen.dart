@@ -1,11 +1,13 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../models/models.dart';
 import '../state/chat_state.dart';
 import '../widgets/widgets.dart';
 
-/// F26 — Messages: inbox + full thread view.
-class MessagesScreen extends StatelessWidget {
+/// F26 — Messages: inbox + search bar + full thread view.
+class MessagesScreen extends StatefulWidget {
   const MessagesScreen({
     super.key,
     required this.chat,
@@ -17,12 +19,124 @@ class MessagesScreen extends StatelessWidget {
   final void Function(User partner)? onOpenChat;
 
   @override
+  State<MessagesScreen> createState() => _MessagesScreenState();
+}
+
+class _MessagesScreenState extends State<MessagesScreen> {
+  final _searchCtrl = TextEditingController();
+  Timer? _debounce;
+  List<User> _searchResults = [];
+  bool _searching = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.chat.addListener(_onChatChanged);
+  }
+
+  void _onChatChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    widget.chat.removeListener(_onChatChanged);
+    _debounce?.cancel();
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  void _onSearchChanged(String q) {
+    _debounce?.cancel();
+    final trimmed = q.trim();
+    if (trimmed.isEmpty) {
+      setState(() {
+        _searchResults = [];
+        _searching = false;
+      });
+      return;
+    }
+    setState(() => _searching = true);
+    _debounce = Timer(const Duration(milliseconds: 200), () => _runSearch(trimmed));
+  }
+
+  Future<void> _runSearch(String q) async {
+    try {
+      final users = await widget.chat.searchUsers(q);
+      if (mounted) {
+        setState(() {
+          _searchResults = users;
+          _searching = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _searching = false);
+    }
+  }
+
+  void _openUserChat(User u) {
+    if (widget.onOpenChat != null) {
+      widget.onOpenChat!(u);
+    } else {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ChatThreadScreen(chat: widget.chat, partner: u),
+        ),
+      );
+    }
+  }
+
+  Future<void> _startNewChat(BuildContext context) async {
+    final pick = await showModalBottomSheet<User?>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => _SearchSheet(chat: widget.chat),
+    );
+    if (pick != null && context.mounted) _openUserChat(pick);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final query = _searchCtrl.text.trim();
     return Scaffold(
       appBar: AppBar(title: const Text('Messages')),
-      body: RefreshIndicator(
-        onRefresh: chat.refreshInbox,
-        child: _body(),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+            child: TextField(
+              controller: _searchCtrl,
+              onChanged: _onSearchChanged,
+              decoration: InputDecoration(
+                hintText: 'Search handles to chat (e.g. @ada0)…',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: query.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear),
+                        onPressed: () {
+                          _searchCtrl.clear();
+                          _onSearchChanged('');
+                        },
+                      )
+                    : null,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                isDense: true,
+              ),
+            ),
+          ),
+          if (_searching) const LinearProgressIndicator(),
+          Expanded(
+            child: query.isNotEmpty
+                ? _buildSearchResults()
+                : RefreshIndicator(
+                    onRefresh: widget.chat.refreshInbox,
+                    child: _body(),
+                  ),
+          ),
+        ],
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _startNewChat(context),
@@ -32,59 +146,83 @@ class MessagesScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _startNewChat(BuildContext context) async {
-    final users = await chat.searchUsers('');
-    if (!context.mounted) return;
-    final pick = await showModalBottomSheet<User?>(
-      context: context,
-      builder: (ctx) => _SearchSheet(users: users),
+  Widget _buildSearchResults() {
+    if (_searchResults.isEmpty && !_searching) {
+      return const Center(
+        child: Text('No matching users found', style: TextStyle(color: Colors.grey)),
+      );
+    }
+    return ListView.builder(
+      itemCount: _searchResults.length,
+      itemBuilder: (_, i) {
+        final u = _searchResults[i];
+        return ListTile(
+          leading: AvatarView(user: u),
+          title: Text(u.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+          subtitle: Text(
+            u.isFollowing ? '@${u.handle} · Following' : '@${u.handle}',
+          ),
+          trailing: const Icon(Icons.send_outlined),
+          onTap: () => _openUserChat(u),
+        );
+      },
     );
-    if (pick != null && context.mounted) onOpenChat?.call(pick);
   }
 
   Widget _body() {
-    if (chat.loading && chat.inbox.isEmpty) {
+    if (widget.chat.loading && widget.chat.inbox.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
-    if (chat.error != null) {
+    if (widget.chat.error != null) {
       return ListView(
         children: [
           const SizedBox(height: 80),
           Icon(Icons.chat_bubble_outline, size: 64, color: Colors.grey[400]),
           const SizedBox(height: 8),
-          Text(chat.error!, textAlign: TextAlign.center),
+          Text(widget.chat.error!, textAlign: TextAlign.center),
           const SizedBox(height: 8),
           Center(
             child: FilledButton.tonal(
-              onPressed: chat.refreshInbox,
+              onPressed: widget.chat.refreshInbox,
               child: const Text('Retry'),
             ),
           ),
         ],
       );
     }
-    if (chat.inbox.isEmpty) {
+    if (widget.chat.inbox.isEmpty) {
       return ListView(
         children: [
           const SizedBox(height: 80),
           Icon(Icons.chat_bubble_outline, size: 64, color: Colors.grey[400]),
           const SizedBox(height: 8),
-          Text('No conversations yet. Tap + to start one!',
-              textAlign: TextAlign.center),
+          const Text(
+            'No conversations yet. Search a handle above to start chatting!',
+            textAlign: TextAlign.center,
+          ),
         ],
       );
     }
     return ListView.builder(
-      itemCount: chat.inbox.length,
-      itemBuilder: (_, i) => _ConvoTile(chat: chat, item: chat.inbox[i]),
+      itemCount: widget.chat.inbox.length,
+      itemBuilder: (_, i) => _ConvoTile(
+        chat: widget.chat,
+        item: widget.chat.inbox[i],
+        onOpen: _openUserChat,
+      ),
     );
   }
 }
 
 class _ConvoTile extends StatelessWidget {
-  const _ConvoTile({required this.chat, required this.item});
+  const _ConvoTile({
+    required this.chat,
+    required this.item,
+    required this.onOpen,
+  });
   final ChatState chat;
   final DMConversation item;
+  final void Function(User partner) onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -92,20 +230,15 @@ class _ConvoTile extends StatelessWidget {
     return ListTile(
       leading: AvatarView(user: u),
       title: Text(u.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-      subtitle: Text('@${u.handle} · ${item.last.createdAt}'),
+      subtitle: Text('@${u.handle} · ${item.last.text}', maxLines: 1, overflow: TextOverflow.ellipsis),
       trailing: item.unread > 0
           ? CircleAvatar(
-              minRadius: 8,
+              minRadius: 10,
               backgroundColor: Colors.deepPurple,
-              child: Text('${item.unread}'),
+              child: Text('${item.unread}', style: const TextStyle(fontSize: 12, color: Colors.white)),
             )
           : null,
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => ChatThreadScreen(chat: chat, partner: u),
-        ),
-      ),
+      onTap: () => onOpen(u),
     );
   }
 }
@@ -132,7 +265,10 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
     widget.chat.addListener(_onChatChange);
   }
 
-  void _onChatChange() => _scrollDown();
+  void _onChatChange() {
+    if (mounted) setState(() {});
+    _scrollDown();
+  }
 
   void _scrollDown() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -148,6 +284,7 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
     try {
       await widget.chat.send(widget.partner.id, t);
       _ctrl.clear();
+      if (mounted) setState(() {});
     } catch (e) {
       if (mounted) showApiError(context, e);
     } finally {
@@ -165,10 +302,16 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final p = widget.chat.activePartner;
+    final p = widget.chat.activePartner ?? widget.partner;
     return Scaffold(
       appBar: AppBar(
-        title: Text(p == null ? 'DM' : p.name),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(p.name),
+            Text('@${p.handle}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+          ],
+        ),
       ),
       body: Column(
         children: [
@@ -181,26 +324,35 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
                     itemBuilder: (_, i) => _bubble(widget.chat.thread[i]),
                   ),
           ),
-          Row(
-            children: [
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 8, bottom: 4),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            child: Row(
+              children: [
+                Expanded(
                   child: TextField(
                     controller: _ctrl,
                     minLines: 1,
-                    maxLines: null,
+                    maxLines: 4,
                     textInputAction: TextInputAction.send,
+                    onChanged: (_) => setState(() {}),
                     onSubmitted: (_) => _send(),
-                    decoration: const InputDecoration.collapsed(hintText: 'Message'),
+                    decoration: InputDecoration(
+                      hintText: 'Message @${p.handle}…',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(24),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      isDense: true,
+                    ),
                   ),
                 ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.send),
-                onPressed: _ctrl.text.trim().isEmpty ? null : _send,
-              ),
-            ],
+                const SizedBox(width: 6),
+                IconButton(
+                  icon: const Icon(Icons.send),
+                  onPressed: _ctrl.text.trim().isEmpty ? null : _send,
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -208,63 +360,117 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
   }
 
   Widget _bubble(DM m) {
-    final mine = m.senderId != widget.chat.activePartner?.id;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-      child: Container(
-        padding: const EdgeInsets.all(10),
-        constraints: const BoxConstraints(maxWidth: 280),
-        decoration: BoxDecoration(
-          color: mine ? Colors.deepPurple.shade500 : Colors.grey[800],
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Column(
-          crossAxisAlignment:
-              mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-          children: [
-            Text(m.text, style: const TextStyle(color: Colors.white, fontSize: 15)),
-            const SizedBox(height: 2),
-            Text(
-              m.createdAt,
-              style: TextStyle(fontSize: 11, color: Colors.white.withAlpha(150)),
-            ),
-          ],
+    final mine = m.senderId != widget.partner.id;
+    final scheme = Theme.of(context).colorScheme;
+    return Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+        child: Container(
+          padding: const EdgeInsets.all(10),
+          constraints: const BoxConstraints(maxWidth: 280),
+          decoration: BoxDecoration(
+            color: mine ? scheme.primary : scheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            crossAxisAlignment:
+                mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+            children: [
+              Text(m.text,
+                  style: TextStyle(
+                      color: mine ? scheme.onPrimary : scheme.onSurface,
+                      fontSize: 15)),
+              const SizedBox(height: 2),
+              Text(
+                m.createdAt,
+                style: TextStyle(
+                    fontSize: 11,
+                    color: (mine ? scheme.onPrimary : scheme.onSurface)
+                        .withAlpha(150)),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _SearchSheet extends StatelessWidget {
-  const _SearchSheet({required this.users});
-  final List<User> users;
+class _SearchSheet extends StatefulWidget {
+  const _SearchSheet({required this.chat});
+  final ChatState chat;
+
+  @override
+  State<_SearchSheet> createState() => _SearchSheetState();
+}
+
+class _SearchSheetState extends State<_SearchSheet> {
+  final _ctrl = TextEditingController();
+  List<User> _users = [];
+  bool _loading = false;
+
+  Future<void> _search(String q) async {
+    final t = q.trim();
+    if (t.isEmpty) {
+      setState(() => _users = []);
+      return;
+    }
+    setState(() => _loading = true);
+    try {
+      final res = await widget.chat.searchUsers(t);
+      if (mounted) setState(() => _users = res);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    if (users.isEmpty) {
-      return SizedBox(
-        height: 240,
-        child: const Center(child: Text('No accounts to message')),
-      );
-    }
-    return SizedBox(
-      height: 300,
-      child: Column(
-        children: [
-          AppBar(title: const Text('Pick a conversation')),
-          Expanded(
-            child: ListView.builder(
-              itemCount: users.length,
-              itemBuilder: (_, i) => ListTile(
-                leading: AvatarView(user: users[i]),
-                title:
-                    Text(users[i].name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: Text('@${users[i].handle}'),
-                onTap: () => Navigator.pop(context, users[i]),
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: SizedBox(
+        height: 360,
+        child: Column(
+          children: [
+            AppBar(title: const Text('Start a conversation')),
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: TextField(
+                controller: _ctrl,
+                autofocus: true,
+                onChanged: _search,
+                decoration: const InputDecoration(
+                  hintText: 'Type handle or name…',
+                  prefixIcon: Icon(Icons.search),
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
               ),
             ),
-          ),
-        ],
+            if (_loading) const LinearProgressIndicator(),
+            Expanded(
+              child: _users.isEmpty
+                  ? const Center(child: Text('Type a handle to find someone'))
+                  : ListView.builder(
+                      itemCount: _users.length,
+                      itemBuilder: (_, i) => ListTile(
+                        leading: AvatarView(user: _users[i]),
+                        title: Text(_users[i].name,
+                            style: const TextStyle(fontWeight: FontWeight.bold)),
+                        subtitle: Text('@${_users[i].handle}'),
+                        onTap: () => Navigator.pop(context, _users[i]),
+                      ),
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }

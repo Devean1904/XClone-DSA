@@ -29,6 +29,7 @@ class LogPane:
         self.listbox.pack(fill="both", expand=True, padx=4, pady=4)
         self._events: list[dict[str, Any]] = []
         self._on_select = on_select
+        self.show_frames = False  # hide request.enter/exit noise by default
         self.listbox.bind("<<ListboxSelect>>", self._handle_select)
 
     def append(self, event: dict[str, Any]) -> None:
@@ -46,6 +47,11 @@ class LogPane:
         return self.filter_var.get().strip()
 
     def _passes(self, event: dict[str, Any]) -> bool:
+        if not self.show_frames and str(event.get("block_id", "")) in (
+            "frame.enter",
+            "frame.exit",
+        ):
+            return False
         f = self.filter_var.get().strip()
         if not f:
             return True
@@ -63,7 +69,14 @@ class LogPane:
         tid = str(event.get("trace_id", ""))[:8]
         if event.get("error"):
             return f"[ERR] {event.get('interaction', 'malformed')}"
-        return f"{tid}  {event.get('interaction', '')}  {dsa.get('type', '')}.{dsa.get('op', '')}"
+        interaction = str(event.get("interaction", ""))
+        dsa_name = f"{dsa.get('type', '')}.{dsa.get('op', '')}"
+        why = str(dsa.get("why") or "").strip()
+        if len(why) > 64:
+            why = why[:61] + "..."
+        if why:
+            return f"{tid}  {interaction}  [{dsa_name}]  {why}"
+        return f"{tid}  {interaction}  [{dsa_name}]"
 
     def _handle_select(self, _evt: Any) -> None:
         if self._on_select is None:

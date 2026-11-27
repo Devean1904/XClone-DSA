@@ -9,6 +9,7 @@ class User {
     this.followers = 0,
     this.following = 0,
     this.celebrity = false,
+    this.isFollowing = false,
   });
 
   final int id;
@@ -19,6 +20,7 @@ class User {
   final int followers;
   final int following;
   final bool celebrity;
+  final bool isFollowing;
 
   factory User.fromJson(Map<String, dynamic> j) => User(
         id: j['id'] as int,
@@ -29,6 +31,7 @@ class User {
         followers: j['followers'] as int? ?? 0,
         following: j['following'] as int? ?? 0,
         celebrity: j['celebrity'] as bool? ?? false,
+        isFollowing: j['is_following'] as bool? ?? false,
       );
 }
 

@@ -1,16 +1,26 @@
+# Python
 .venv/
 venv/
 __pycache__/
 *.pyc
+.pytest_cache/
+
+# Flutter / Android
 build/
 .dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+src/mobile/.idea/
+*.apk
+
+# Local DB, uploads, env & logs
 *.db
 uploads/
 .env
-.flutter-plugins
-.flutter-plugins-dependencies
+*.log
+*.zip
 
-# cpp build artifacts
+# C++ build artifacts
 cpp_reference/*.exe
 cpp_reference/err*.txt
 cpp_reference/out.txt

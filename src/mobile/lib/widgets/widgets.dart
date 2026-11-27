@@ -144,3 +144,94 @@ void showApiError(BuildContext context, Object error) {
   }
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
 }
+
+/// S10 - 2s vault-opening loading splash with logo (demo).
+class VaultSplash extends StatefulWidget {
+  const VaultSplash({super.key, required this.onComplete});
+  final VoidCallback onComplete;
+
+  @override
+  State<VaultSplash> createState() => _VaultSplashState();
+}
+
+class _VaultSplashState extends State<VaultSplash>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 2),
+  );
+  late final Animation<double> _gateT = Tween<double>(begin: 0, end: 0.5).animate(
+      CurvedAnimation(parent: _c, curve: Curves.easeOutCubic));
+  late final Animation<double> _logoT = Tween<double>(begin: 0, end: 1).animate(
+      CurvedAnimation(parent: _c, curve: Curves.easeOutCubic));
+
+  @override
+  void initState() {
+    super.initState();
+    _c.addStatusListener((status) {
+      if (status == AnimationStatus.completed) {
+        widget.onComplete();
+      }
+    });
+    _c.forward();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      backgroundColor: theme.scaffoldBackgroundColor,
+      body: Center(
+        child: AnimatedBuilder(
+          animation: _c,
+          builder: (context, _) {
+            return SizedBox(
+              width: 220,
+              height: 220,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  AnimatedRotation(
+                    alignment: Alignment.bottomCenter,
+                    turns: _gateT.value,
+                    duration: const Duration(seconds: 2),
+                    child: Container(
+                      width: 200,
+                      height: 100,
+                      decoration: BoxDecoration(
+                        borderRadius:
+                            const BorderRadius.vertical(top: Radius.circular(50)),
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
+                  ),
+                  Opacity(
+                    opacity: _logoT.value,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.lock_open, size: 56, color: theme.colorScheme.onPrimary),
+                        const SizedBox(height: 8),
+                        Text('XClone-DSA',
+                            style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                color: theme.colorScheme.onSurface)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}

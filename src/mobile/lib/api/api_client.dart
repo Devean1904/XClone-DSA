@@ -52,6 +52,22 @@ class ApiClient {
     }
   }
 
+  Future<dynamic> patch(String path, {Object? body}) async {
+    final uri = BaseUrl.parse(path);
+    try {
+      final res = await http.patch(
+        uri,
+        headers: _headers,
+        body: body == null ? null : jsonEncode(body),
+      );
+      return _handle(res);
+    } on ApiException {
+      rethrow;
+    } catch (e) {
+      throw ApiException(0, 'network error: $e', null);
+    }
+  }
+
   Future<dynamic> postMultipart(
     String path,
     List<int> bytes,
